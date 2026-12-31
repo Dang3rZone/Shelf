@@ -1,0 +1,57 @@
+# DESIGN.md
+
+How Shelf works and looks, and the limits that are there on purpose. Change this file in the same PR as the code it describes. What isn't built yet names its issue.
+
+## What Shelf is
+Shelf reads ebooks, plays audiobooks, or does both at once with the spoken sentence highlighted. A book with only text or only audio works on its own.
+
+- It's a native app, because the PS5 browser can't play audio files and sound from a payload can't be heard.
+- MuPDF lays out and draws the books (#3) and FFmpeg plays the audio (#2). The app shows what they give it and never lays out book text itself.
+- PS5 React is only the shell. #4 decides if Shelf stays on it.
+- Circle goes back. On the first screen it closes Shelf.
+
+## Look
+The book lights the room: the selected cover, blurred and darkened, is the background of every screen. A copper line is the shelf, the progress and the underline of the spoken sentence.
+
+The first story with a real screen brings this in. Until then the app shows a placeholder with its own colours.
+
+Sizes here are for 1920x1080. Tailwind classes count on a screen 1280 wide, so divide by 1.5.
+
+| Colour | Value |
+| --- | --- |
+| Text | #F2F0EB, secondary text the same at 72 percent |
+| Copper | #C8793A, with #141210 for text on it |
+| Room without a cover | #111315 |
+| Page | #EAE4D9 with #1F1B17 for its text |
+
+- Literata for titles and books, Atkinson Hyperlegible for the interface.
+- No text under 28 px. The TV is far away.
+- Movement uses springs, and backgrounds crossfade. The framework can't draw drop shadows or animate colours.
+
+## Dock
+Shelf, Listen, Read and Together, bottom centre, with a copper pill behind the active one and L2 and R2 at its ends. A mode the book can't do is dimmed and skipped. It hides while reading, and any button brings it back for about 2 seconds.
+
+## Screens
+- **Shelf (#6)**: covers stand on a copper line that runs off both sides. The selected one is in the middle at 414x620, the others are 254x380. Its title is on top at 112 px, smaller when it's long and never cut, then the author, the time left and marks for text and audio. The last opened book starts selected.
+- **Listen (#7)**: the cover at 452x678 on the left and the chapter title at 74 px. The chapters are spines on a shelf, each as wide as it is long. Finished ones are copper, the current one is taller and fills up. With many chapters the gaps shrink before the spines do.
+- **Read (#12, #14)**: one centred page by default, with text at 52 px, about 62 characters a line. The other sizes are 44, 60 and 72. Two pages is an option, and the choice is remembered.
+- **Together (#18)**: the same page as Read. The spoken sentence is at full strength with a 4 px copper underline, the rest at about 38 percent. One slim line shows the play state and the time.
+
+## Controls
+| Button | Does |
+| --- | --- |
+| L2, R2 | change mode |
+| L1, R1 | change chapter in Listen, turn the page in Read |
+| Left, right | skip 30 seconds in Listen, turn the page in Read |
+| Down | reach speed and sleep in Listen |
+| Cross | open or play, play from a sentence in Together |
+| Square | one or two pages in Read |
+| Circle | go back |
+
+Every control has to be reachable with a controller.
+
+## Not planned
+- Listening during a game: starting a game closes every app.
+- Books with DRM.
+- Matching a book to its audio on the console: it needs speech recognition, so a PC does it (#21).
+- PDF, comics and audiobook servers, unless people ask for them.
