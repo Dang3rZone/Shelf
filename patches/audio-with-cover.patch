@@ -1,0 +1,15 @@
+diff --git a/native/shared/video_player.cpp b/native/shared/video_player.cpp
+index dca94d5..c9701d6 100644
+--- a/native/shared/video_player.cpp
++++ b/native/shared/video_player.cpp
+@@ -298,7 +298,9 @@ void Player::demux_main() {
+   } else {
+     error = "video.open " + url_ + ": out of memory";
+   }
+-  const int video_index = error.empty() ? av_find_best_stream(format, AVMEDIA_TYPE_VIDEO, -1, -1, nullptr, 0) : -1;
++  int video_index = error.empty() ? av_find_best_stream(format, AVMEDIA_TYPE_VIDEO, -1, -1, nullptr, 0) : -1;
++  // A cover is one picture: waiting for more after a seek stops the sound.
++  if (video_index >= 0 && format->streams[video_index]->disposition & AV_DISPOSITION_ATTACHED_PIC) video_index = -1;
+   const int audio_index = error.empty() ? av_find_best_stream(format, AVMEDIA_TYPE_AUDIO, -1, video_index, nullptr, 0) : -1;
+   if (error.empty() && video_index < 0 && audio_index < 0) error = "video.open " + url_ + ": no audio or video stream";
+   {
