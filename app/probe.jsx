@@ -1,10 +1,10 @@
-// Throwaway probe for #5, part 2: can the app delete, overwrite, and replace its own program file?
-// Every run adds to /download0/probe2.txt. Shelf opening a second time shows the replaced eboot.bin works.
+// Throwaway probe for #5, part 3: which delete calls work, and can the app replace its own program file?
+// Every run adds to /download0/probe3.txt. Shelf opening a second time shows the replaced eboot.bin works.
 import {useEffect, useState} from 'react';
 import {BackHandler, FileSystem, Text, View} from '@ps5-react/core';
 
 const {book} = globalThis.__ps5ReactNative;
-const OUTPUT = '/download0/probe2.txt';
+const OUTPUT = '/download0/probe3.txt';
 const APP = '/data/homebrew/PPSA99817';
 const PLACES = ['/download0', '/data', '/data/shelf', '/mnt/ext1/shelf', '/mnt/usb0/shelf', APP, '/app0'];
 
@@ -20,36 +20,34 @@ async function step(name, run) {
   FileSystem.appendFile(OUTPUT, `${result}\n`);
 }
 
+const call = (name, path, to = '') => step(`${name} ${path}`, () => book.call(name, path, to));
+
 async function place(dir) {
-  const [folder, file, next] = ['shelf-probe', 'shelf-probe.txt', 'shelf-probe.new'].map(name => `${dir}/${name}`);
-  // What the first probe couldn't delete.
-  if (FileSystem.exists(`${folder}/b`)) await step(`unlink ${folder}/b`, () => book.unlink(`${folder}/b`));
-  await step(`folder ${folder}`, () => {
+  const [folder, file] = [`${dir}/shelf-probe`, `${dir}/shelf-probe.txt`];
+  FileSystem.writeFile(file, 'one');
+  await call('lstat', file);
+  await call('unlink', file);
+  // The second probe left this folder behind.
+  for (const name of ['rmdir', 'sceKernelRmdir']) {
     if (!FileSystem.exists(folder)) FileSystem.mkdir(folder);
-    FileSystem.remove(folder);
-  });
-  await step(`overwrite ${file}`, () => {
-    FileSystem.writeFile(file, 'one');
-    FileSystem.writeFile(file, 'two');
-    FileSystem.writeFile(next, 'three', {sync: true});
-    FileSystem.rename(next, file);
-    return FileSystem.readFile(file);
-  });
-  await step(`unlink ${file}`, () => book.unlink(file));
+    await call(name, folder);
+  }
 }
 
 async function probe() {
   FileSystem.appendFile(OUTPUT, `\n=== ${Date.now()}\n`);
-  for (const dir of PLACES) await place(dir);
+  for (const dir of PLACES) await step(`place ${dir}`, () => place(dir));
 
   const eboot = `${APP}/eboot.bin`;
-  if (FileSystem.exists(`${eboot}.old`)) await step('unlink eboot.bin.old', () => book.unlink(`${eboot}.old`));
-  await step('replace eboot.bin', async () => {
-    await FileSystem.copyAsync(eboot, `${eboot}.new`).done;
-    FileSystem.chmod(`${eboot}.new`, 0o777);
+  if (FileSystem.exists(`${eboot}.old`)) await call('unlink', `${eboot}.old`);
+  await call('copy', eboot, `${eboot}.new`);
+  await step('chmod eboot.bin.new', () => FileSystem.chmod(`${eboot}.new`, 0o777));
+  await step('swap eboot.bin', () => {
+    const [size, copied] = [eboot, `${eboot}.new`].map(path => FileSystem.stat(path).size);
+    if (copied !== size) throw new Error(`copied ${copied} of ${size} bytes`);
     FileSystem.rename(eboot, `${eboot}.old`);
     FileSystem.rename(`${eboot}.new`, eboot);
-    return `${FileSystem.stat(eboot).size} bytes, was ${FileSystem.stat(`${eboot}.old`).size}`;
+    return `${copied} bytes`;
   });
   FileSystem.appendFile(OUTPUT, 'finished\n');
 }
@@ -59,7 +57,7 @@ export function Probe() {
 
   useEffect(() => {
     const listener = BackHandler.addEventListener('hardwareBackPress', () => BackHandler.exitApp());
-    const timer = setTimeout(() => probe().then(() => setState('Probe 2 finished')), 500);
+    const timer = setTimeout(() => probe().then(() => setState('Probe 3 finished')), 500);
     return () => {
       listener.remove();
       clearTimeout(timer);

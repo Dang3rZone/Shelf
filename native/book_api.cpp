@@ -8,17 +8,22 @@
 #include "book.h"
 #include "host_api.hpp"
 
+#include <cerrno>
 #include <climits>
 #include <cstdint>
+#include <cstring>
 #include <vector>
+
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 extern "C" {
 #include "er_scene.h"
 #ifdef __PROSPERO__
-int sceKernelUnlink(const char* path);
+int sceKernelRmdir(const char* path);
 #else
-#include <unistd.h>
-#define sceKernelUnlink unlink
+#define sceKernelRmdir rmdir
 #endif
 }
 
@@ -87,13 +92,39 @@ JSValue draw_page(JSContext* ctx, JSValueConst, int, JSValueConst* argv) {
   return JS_NewString(ctx, name);
 }
 
-JSValue unlink_file(JSContext* ctx, JSValueConst, int, JSValueConst* argv) {
+int copy_file(const char* from, const char* to) {
+  const int in = open(from, O_RDONLY), out = open(to, O_WRONLY | O_CREAT | O_TRUNC, 0777);
+  std::vector<char> block(1 << 20);
+  ssize_t count = in < 0 || out < 0 ? -1 : 1;
+  while (count > 0 && (count = read(in, block.data(), block.size())) > 0)
+    if (write(out, block.data(), count) != count) count = -1;
+  const int error = errno;
+  if (in >= 0) close(in);
+  if (out >= 0) close(out);
+  errno = error;
+  return count ? -1 : 0;
+}
+
+// call(name, path, to)
+JSValue call(JSContext* ctx, JSValueConst, int, JSValueConst* argv) {
   const char* name = JS_ToCString(ctx, argv[0]);
-  if (!name) return JS_EXCEPTION;
-  char path[PATH_MAX];
-  const int result = host::resolve_path(name, path, sizeof path) ? sceKernelUnlink(path) : -1;
+  const char* path = JS_ToCString(ctx, argv[1]);
+  const char* to = JS_ToCString(ctx, argv[2]);
+  char real[PATH_MAX], real_to[PATH_MAX];
+  host::resolve_path(path, real, sizeof real);
+  host::resolve_path(to, real_to, sizeof real_to);
+  struct stat st;
+  errno = 0;
+  const int result = !std::strcmp(name, "lstat") ? lstat(real, &st)
+    : !std::strcmp(name, "unlink") ? unlink(real)
+    : !std::strcmp(name, "rmdir") ? rmdir(real)
+    : !std::strcmp(name, "sceKernelRmdir") ? sceKernelRmdir(real)
+    : copy_file(real, real_to);
+  const int error = errno;
   JS_FreeCString(ctx, name);
-  return result ? JS_ThrowPlainError(ctx, "sceKernelUnlink 0x%08x", static_cast<unsigned>(result)) : JS_UNDEFINED;
+  JS_FreeCString(ctx, path);
+  JS_FreeCString(ctx, to);
+  return result ? JS_ThrowPlainError(ctx, "0x%08x %s", static_cast<unsigned>(result), std::strerror(error)) : JS_UNDEFINED;
 }
 } // namespace
 
@@ -103,6 +134,6 @@ JSValue shelf_book_api(JSContext* ctx) {
   JS_SetPropertyStr(ctx, api, "sound", JS_NewCFunction(ctx, copy_sound, "sound", 1));
   JS_SetPropertyStr(ctx, api, "follow", JS_NewCFunction(ctx, follow_voice, "follow", 2));
   JS_SetPropertyStr(ctx, api, "draw", JS_NewCFunction(ctx, draw_page, "draw", 2));
-  JS_SetPropertyStr(ctx, api, "unlink", JS_NewCFunction(ctx, unlink_file, "unlink", 1));
+  JS_SetPropertyStr(ctx, api, "call", JS_NewCFunction(ctx, call, "call", 3));
   return api;
 }
