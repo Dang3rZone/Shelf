@@ -32,14 +32,14 @@ case "${1:-}" in
   test)
     # An empty shelf, and then the 200 books of test/library.py. The synced book: skip ahead, let the page turn, skip back, and go on to
     # its second sound. The sample book: a page on and back. Both audio files: skip 30 seconds in all, pause for one.
-    # Then along the shelf with the D-pad held. Circle has to go back to the shelf each time and then close the app
+    # Then over the shelf by page, by row and by book. Circle has to go back to the shelf each time and then close the app
     # before the script reaches quit. The last start has to find the last opened book.
     together=confirm,wait:3000,shot:start,right,wait:500,shot:ahead,wait:3500,shot:turned,left,wait:500,shot:behind
     for _ in 1 2 3 4 5; do together+=,right,wait:200; done
     together+=,wait:3500,shot:next,right,wait:500,back
     read=confirm,wait:3000,shot:first,right,wait:500,shot:second,l1,wait:500,shot:back,back
     listen=confirm,wait:3000,right*2,wait:200,left,wait:200,right*2,wait:3000,confirm,wait:1000,confirm,wait:7000,back
-    along=right*32,wait:2000,shot:held,left*5,wait:2000,shot:turned-back,right*180,wait:2000,shot:end
+    along=r1,down,wait:2000,shot:held,left*5,wait:2000,shot:back-a-row,down*25,right*4,wait:2000,shot:end,l1,wait:2000,shot:page-up,right
     sandbox=$framework/.build/test/sandbox
     rm -rf "$framework/test" "$sandbox" && cp -r "$app" "$framework/test"
     app=$framework/test # with a shelf apart from the one of ./shelf.sh dev

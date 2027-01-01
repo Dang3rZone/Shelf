@@ -14,7 +14,7 @@ Shelf reads ebooks, plays audiobooks, or does both at once with the spoken sente
 - Every drive can have one folder called `shelf`: in `/data`, and at the top of extended storage, the M.2 and USB drives. A drive that's missing is skipped. Shelf looks once, when it starts.
 - The files right in it are the books, told apart by their name: `.epub`, `.m4b`, `.m4a` and `.mp3`. Folders inside it wait for #8 and #17.
 - Titles, authors and covers come from the files. A book that doesn't say its title gets its file's name.
-- They're read on a thread of their own, next to the open book, because a cover takes too long for one frame. Only the covers around the selected one are kept, so 200 books take no more memory than ten.
+- They're read on a thread of their own, next to the open book, because a cover takes too long for one frame. Only the covers around the selected one are kept, so 200 books take no more memory than 40.
 - The last opened book is in `/download0/last-book`.
 
 ## Books
@@ -36,7 +36,7 @@ Shelf reads ebooks, plays audiobooks, or does both at once with the spoken sente
 - A new sentence draws the page again. Between sentences the last one stays lit.
 
 ## Look
-The book lights the room: the selected cover, blurred and darkened, is the background of every screen. A copper line is the shelf, the progress and the underline of the spoken sentence.
+The book lights the room: the selected cover, blurred and darkened, is the background of every screen. Copper is the progress and the underline of the spoken sentence.
 
 The shelf and the book's page have their look already. Around the page is still a test screen, without the dock and the cover behind.
 
@@ -57,9 +57,11 @@ Sizes here are for 1920x1080. Tailwind classes count on a screen 1280 wide, so d
 Shelf, Listen, Read and Together, bottom centre, with a copper pill behind the active one and L2 and R2 at its ends. A mode the book can't do is dimmed and skipped. It hides while reading, and any button brings it back for about 2 seconds.
 
 ## Screens
-- **Shelf**: covers stand on a copper line that runs off both sides, by title. The selected one is in the middle and fits in 414x620, the others in 254x380. None is cropped, so an audiobook's square cover is lower. Its title is on top at 100 px, smaller when it's long, then the author, how long its sound is and marks for text and audio. The last opened book starts selected. The time left and the progress come with #9.
-  - The covers and the room are `<Image layer>`, which the GPU draws, so moving them costs almost nothing. The framework has 8 of those at once and draws the rest itself.
-  - The room is the cover made tiny, a third as bright and big again. It waits until you stop on a book.
+- **Shelf**: a grid of 8 covers by 3 rows, by title, as many as a TV across the room can show. The selected one has a light frame, and its title is on top, always there: 63 px, 36 px in two lines when it's long. Then the author, how long its sound is and marks for text and audio. The last opened book starts selected. The time left and the progress come with #9.
+  - It was one row of big covers at first. Finding a book in it took too long.
+  - Covers fit in 180x270 and none is cropped, so an audiobook's square cover is lower. They're drawn at the size they have on screen, because anything else is slow to move.
+  - The row above and the one below are ready before they slide in.
+  - The room is the cover made tiny, a third as bright and big again. It waits until you stop on a book. The GPU draws it (`<Image layer>`).
   - A book without a cover is a copper one with its title.
 - **Listen (#7)**: the cover at 452x678 on the left and the chapter title at 74 px. The chapters are spines on a shelf, each as wide as it is long. Finished ones are copper, the current one is taller and fills up. With many chapters the gaps shrink before the spines do.
 - **Read (#12, #14)**: one centred page by default, with text at 52 px, about 62 characters a line. The other sizes are 44, 60 and 72. Two pages is an option, and the choice is remembered.
@@ -69,8 +71,8 @@ Shelf, Listen, Read and Together, bottom centre, with a copper pill behind the a
 | Button | Does |
 | --- | --- |
 | L2, R2 | change mode |
-| L1, R1 | change chapter in Listen, turn the page in Read |
-| Left, right | skip 30 seconds in Listen, turn the page in Read |
+| L1, R1 | a screen of books on the shelf, change chapter in Listen, turn the page in Read |
+| D-pad | move over the shelf, skip 30 seconds in Listen, turn the page in Read |
 | Down | reach speed and sleep in Listen |
 | Cross | open or play, play from a sentence in Together |
 | Square | one or two pages in Read |

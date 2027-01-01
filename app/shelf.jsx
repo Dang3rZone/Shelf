@@ -1,12 +1,11 @@
-import {useEffect, useState} from 'react';
+import {memo, useEffect, useState} from 'react';
 import {Image, motion, Text, tw, useController, View} from '@ps5-react/core';
 import {lastOpened, useCover} from './library.js';
 
-const SELECTED = tw`w-[276px] h-[413px]`; // 414x620 on a screen 1920 wide
-const OTHER = tw`w-[169px] h-[253px]`; // 254x380
-const STEP = 193; // from one cover to the next, in Tailwind's pixels
-const ASIDE = 54; // what the selected one pushes the others
-const AROUND = 4; // covers on each side, one more than fits
+const COLUMNS = 8, ROWS = 3; // on screen
+const PAGE = COLUMNS * ROWS;
+const COLUMN = 150, ROW = 200; // from one cover to the next, in Tailwind's pixels
+const COVER = tw`w-[120px] h-[180px]`; // 180x270 on a screen 1920 wide
 const BACKDROP_WAIT = 250; // milliseconds on a book before the room changes
 
 function length(seconds) {
@@ -37,64 +36,81 @@ function Room({path}) {
   ));
 }
 
-// `place` counts from the selected cover, in the middle.
-function Cover({book, place}) {
-  const cover = useCover(book.path, SELECTED.width, SELECTED.height);
-  const box = place ? OTHER : SELECTED;
-  const scale = box.width / SELECTED.width;
+function Cover({book, selected}) {
+  const cover = useCover(book.path, COVER.width, COVER.height);
 
   return (
-    <motion.View initial={false} animate={{x: place * STEP + Math.sign(place) * ASIDE}}
-      className="absolute inset-x-0 bottom-[70px] items-center">
-      {cover && (cover.image
-        ? <Image layer imageName={cover.image} resizeMode="stretch"
-            style={{width: cover.width * scale, height: cover.height * scale}} />
-        : <View className="items-center justify-center p-4 bg-copper" style={box}>
-            <Text className="font-literata text-xl text-ink text-center line-clamp-6">{book.title}</Text>
-          </View>)}
-    </motion.View>
+    <View className={selected ? 'p-[4px] bg-light' : 'p-[4px]'}>
+      {cover?.image ? <Image imageName={cover.image} style={{width: cover.width, height: cover.height}} />
+        : <View className={cover ? 'items-center justify-center p-2 bg-copper' : 'bg-light/[.08]'} style={COVER}>
+            {cover && <Text className="font-literata text-[19px] text-ink text-center line-clamp-5">{book.title}</Text>}
+          </View>}
+    </View>
   );
 }
 
+// `place` counts from the first row on screen, and `selected` is a column, or -1 when it's in another row.
+const Row = memo(({books, row, place, selected}) => (
+  <motion.View initial={false} animate={{y: place * ROW}} className="absolute inset-x-0 top-0 h-[188px] flex-row items-end gap-[22px]">
+    {books.slice(row * COLUMNS, (row + 1) * COLUMNS).map((book, column) => (
+      <View key={book.path} className="w-[128px] items-center">
+        <Cover book={book} selected={column === selected} />
+      </View>
+    ))}
+  </motion.View>
+));
+
 const Mark = ({children}) => (
-  <View className="px-4 py-1 rounded-full border border-copper">
+  <View className="px-3 rounded-full border border-copper">
     <Text className="font-atkinson text-[19px] text-light">{children}</Text>
   </View>
 );
 
+const clamp = (value, least, most) => Math.max(least, Math.min(value, most));
+
 export function Shelf({books, onOpen}) {
-  const [selected, setSelected] = useState(() => {
-    const last = lastOpened();
-    return Math.max(books.findIndex(book => book.path === last), 0);
+  const rows = Math.ceil(books.length / COLUMNS);
+  // Selects a book and keeps its row on screen, with `top` the first row there.
+  const place = (index, top) => {
+    const selected = clamp(index, 0, books.length - 1), row = Math.floor(selected / COLUMNS);
+    return {selected, top: clamp(clamp(top, 0, Math.max(rows - ROWS, 0)), row - ROWS + 1, row)};
+  };
+  const [{selected, top}, setPlace] = useState(() => {
+    const last = lastOpened(), index = books.findIndex(book => book.path === last);
+    return place(index, Math.floor(index / COLUMNS) - 1);
   });
   const book = books[selected];
-  const letters = book.title.length;
-  const first = Math.max(selected - AROUND, 0);
 
   useController(action => {
-    if (action === 'left') setSelected(Math.max(selected - 1, 0));
-    if (action === 'right') setSelected(Math.min(selected + 1, books.length - 1));
+    if (action === 'left') setPlace(place(selected - 1, top));
+    if (action === 'right') setPlace(place(selected + 1, top));
+    if (action === 'up' && selected >= COLUMNS) setPlace(place(selected - COLUMNS, top));
+    if (action === 'down' && Math.floor(selected / COLUMNS) < rows - 1) setPlace(place(selected + COLUMNS, top));
+    if (action === 'l1') setPlace(place(selected - PAGE, top - ROWS));
+    if (action === 'r1') setPlace(place(selected + PAGE, top + ROWS));
     if (action === 'confirm') onOpen(book);
   });
+
+  // A row above and one below are there already, for when they slide in.
+  const first = Math.max(top - 1, 0), shown = Math.min(top + ROWS + 1, rows) - first;
 
   return (
     <>
       <Room path={book.path} />
-      <View className="absolute inset-x-[60px] top-[24px] items-center gap-1">
-        <Text className={`font-literata text-light text-center ${letters <= 24 ? 'text-[67px]' : letters <= 75 ? 'text-[42px]' : 'text-2xl'}`}>
-          {book.title}
-        </Text>
-        {!!book.author && <Text className="font-atkinson text-2xl text-light/[.72]">{book.author}</Text>}
+      <View className="absolute inset-x-[51px] top-[12px] h-[100px] justify-end gap-1">
+        <Text className={`font-literata text-light line-clamp-2 ${book.title.length <= 40 ? 'text-[42px]' : 'text-2xl'}`}>{book.title}</Text>
         <View className="flex-row items-center gap-3">
+          {!!book.author && <Text className="font-atkinson text-[19px] text-light/[.72]">{book.author}</Text>}
           {book.seconds > 0 && <Text className="font-atkinson text-[19px] text-light/[.72]">{length(book.seconds)}</Text>}
           {book.text && <Mark>Text</Mark>}
           {book.sound && <Mark>Audio</Mark>}
         </View>
       </View>
-      {books.slice(first, selected + AROUND + 1).map((book, index) => (
-        <Cover key={book.path} book={book} place={first + index - selected} />
-      ))}
-      <View className="absolute inset-x-0 bottom-[67px] h-[3px] bg-copper" />
+      <View className="absolute inset-x-[51px] top-[120px] bottom-0 overflow-hidden">
+        {Array.from({length: shown}, (_, index) => first + index).map(row => (
+          <Row key={row} books={books} row={row} place={row - top} selected={row === Math.floor(selected / COLUMNS) ? selected % COLUMNS : -1} />
+        ))}
+      </View>
     </>
   );
 }
