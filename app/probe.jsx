@@ -1,60 +1,56 @@
-// Throwaway probe for #5: which folders can the app list, write and open a book from?
-// Every run adds to /download0/probe.txt, so a second run also shows if an app update keeps that folder.
+// Throwaway probe for #5, part 2: can the app delete, overwrite, and replace its own program file?
+// Every run adds to /download0/probe2.txt. Shelf opening a second time shows the replaced eboot.bin works.
 import {useEffect, useState} from 'react';
 import {BackHandler, FileSystem, Text, View} from '@ps5-react/core';
 
 const {book} = globalThis.__ps5ReactNative;
-const OUTPUT = '/download0/probe.txt';
-
-const SHELVES = ['/data', '/mnt/ext0', '/mnt/ext1', ...Array.from({length: 8}, (_, slot) => `/mnt/usb${slot}`)]
-  .map(drive => `${drive}/shelf`);
-const LISTED = ['/data', '/data/homebrew', '/mnt', '/user/appmeta', '/app0', '/app0/books'];
-const WRITTEN = ['/data', '/data/homebrew/PPSA99817', '/app0', '/user/appmeta/PPSA99817'];
+const OUTPUT = '/download0/probe2.txt';
+const APP = '/data/homebrew/PPSA99817';
+const PLACES = ['/download0', '/data', '/data/shelf', '/mnt/ext1/shelf', '/mnt/usb0/shelf', APP, '/app0'];
 
 // The name goes first, so a crash shows which step it was.
-function step(name, run) {
+async function step(name, run) {
   let result;
   FileSystem.appendFile(OUTPUT, `${name}: `);
   try {
-    result = run();
+    result = (await run()) ?? 'ok';
   } catch (error) {
     result = `FAILED ${error.message}`;
   }
   FileSystem.appendFile(OUTPUT, `${result}\n`);
-  return result;
 }
 
-const list = dir => step(`list ${dir}`, () => {
-  const names = FileSystem.readDir(dir).map(({name}) => name);
-  return `${names.length} [${names.slice(0, 15).join(', ')}]`;
-});
+async function place(dir) {
+  const [folder, file, next] = ['shelf-probe', 'shelf-probe.txt', 'shelf-probe.new'].map(name => `${dir}/${name}`);
+  // What the first probe couldn't delete.
+  if (FileSystem.exists(`${folder}/b`)) await step(`unlink ${folder}/b`, () => book.unlink(`${folder}/b`));
+  await step(`folder ${folder}`, () => {
+    if (!FileSystem.exists(folder)) FileSystem.mkdir(folder);
+    FileSystem.remove(folder);
+  });
+  await step(`overwrite ${file}`, () => {
+    FileSystem.writeFile(file, 'one');
+    FileSystem.writeFile(file, 'two');
+    FileSystem.writeFile(next, 'three', {sync: true});
+    FileSystem.rename(next, file);
+    return FileSystem.readFile(file);
+  });
+  await step(`unlink ${file}`, () => book.unlink(file));
+}
 
-const write = dir => step(`write ${dir}`, () => {
-  const folder = `${dir}/shelf-probe`;
-  FileSystem.mkdir(folder);
-  FileSystem.writeFile(`${folder}/a`, 'ok', {sync: true});
-  FileSystem.rename(`${folder}/a`, `${folder}/b`);
-  const text = FileSystem.readFile(`${folder}/b`);
-  FileSystem.remove(`${folder}/b`);
-  FileSystem.remove(folder);
-  return text;
-});
-
-const open = path => step(`open ${path}`, () => {
-  const {pages, sounds} = book.open(path, 1716, 960, 52);
-  return `${pages} pages, ${sounds} sounds`;
-});
-
-function probe() {
+async function probe() {
   FileSystem.appendFile(OUTPUT, `\n=== ${Date.now()}\n`);
-  for (const dir of SHELVES) {
-    if (step(`find ${dir}`, () => (FileSystem.exists(dir) ? 'there' : 'missing')) === 'missing') continue;
-    list(dir);
-    write(dir);
-    open(`${dir}/heroes.epub`);
-  }
-  LISTED.forEach(list);
-  WRITTEN.forEach(write);
+  for (const dir of PLACES) await place(dir);
+
+  const eboot = `${APP}/eboot.bin`;
+  if (FileSystem.exists(`${eboot}.old`)) await step('unlink eboot.bin.old', () => book.unlink(`${eboot}.old`));
+  await step('replace eboot.bin', async () => {
+    await FileSystem.copyAsync(eboot, `${eboot}.new`).done;
+    FileSystem.chmod(`${eboot}.new`, 0o777);
+    FileSystem.rename(eboot, `${eboot}.old`);
+    FileSystem.rename(`${eboot}.new`, eboot);
+    return `${FileSystem.stat(eboot).size} bytes, was ${FileSystem.stat(`${eboot}.old`).size}`;
+  });
   FileSystem.appendFile(OUTPUT, 'finished\n');
 }
 
@@ -63,10 +59,7 @@ export function Probe() {
 
   useEffect(() => {
     const listener = BackHandler.addEventListener('hardwareBackPress', () => BackHandler.exitApp());
-    const timer = setTimeout(() => {
-      probe();
-      setState('Probe finished. Leave Shelf open and read probe.txt');
-    }, 500);
+    const timer = setTimeout(() => probe().then(() => setState('Probe 2 finished')), 500);
     return () => {
       listener.remove();
       clearTimeout(timer);

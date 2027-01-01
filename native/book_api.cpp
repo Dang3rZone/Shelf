@@ -14,6 +14,12 @@
 
 extern "C" {
 #include "er_scene.h"
+#ifdef __PROSPERO__
+int sceKernelUnlink(const char* path);
+#else
+#include <unistd.h>
+#define sceKernelUnlink unlink
+#endif
 }
 
 namespace {
@@ -80,6 +86,15 @@ JSValue draw_page(JSContext* ctx, JSValueConst, int, JSValueConst* argv) {
     return JS_ThrowPlainError(ctx, "page %d: no room for its picture", page + 1);
   return JS_NewString(ctx, name);
 }
+
+JSValue unlink_file(JSContext* ctx, JSValueConst, int, JSValueConst* argv) {
+  const char* name = JS_ToCString(ctx, argv[0]);
+  if (!name) return JS_EXCEPTION;
+  char path[PATH_MAX];
+  const int result = host::resolve_path(name, path, sizeof path) ? sceKernelUnlink(path) : -1;
+  JS_FreeCString(ctx, name);
+  return result ? JS_ThrowPlainError(ctx, "sceKernelUnlink 0x%08x", static_cast<unsigned>(result)) : JS_UNDEFINED;
+}
 } // namespace
 
 JSValue shelf_book_api(JSContext* ctx) {
@@ -88,5 +103,6 @@ JSValue shelf_book_api(JSContext* ctx) {
   JS_SetPropertyStr(ctx, api, "sound", JS_NewCFunction(ctx, copy_sound, "sound", 1));
   JS_SetPropertyStr(ctx, api, "follow", JS_NewCFunction(ctx, follow_voice, "follow", 2));
   JS_SetPropertyStr(ctx, api, "draw", JS_NewCFunction(ctx, draw_page, "draw", 2));
+  JS_SetPropertyStr(ctx, api, "unlink", JS_NewCFunction(ctx, unlink_file, "unlink", 1));
   return api;
 }
