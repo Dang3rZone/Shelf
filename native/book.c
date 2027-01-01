@@ -2,11 +2,14 @@
 
 #include "html-imp.h" // MuPDF's own, for where it put every word
 
+#include <errno.h>
+#include <fcntl.h>
 #include <math.h>
 #include <mupdf/fitz.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 // Registered alone, so the linker leaves out every other format.
 extern fz_document_handler epub_document_handler;
@@ -168,21 +171,23 @@ static int first_clip(int sound) {
 }
 
 int book_copy_sound(int sound, const char *path, char *error, int error_size) {
-  static unsigned char block[1 << 16];
+  static unsigned char block[1 << 20];
   fz_stream *from = NULL;
-  fz_output *to = NULL;
   size_t size;
-  int copied = 1;
+  int to = -1, copied = 1;
   fz_var(from);
   fz_var(to);
   fz_try(ctx) {
     from = fz_open_archive_entry(ctx, zip, clips[first_clip(sound)].audio);
-    to = fz_new_output_with_path(ctx, path, 0);
-    while ((size = fz_read(ctx, from, block, sizeof block))) fz_write_data(ctx, to, block, size);
-    fz_close_output(ctx, to);
+    // A new file, since a player can still have the last one open. MuPDF's own output writes 0.5 MB/s on the console.
+    remove(path);
+    to = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+    if (to < 0) fz_throw(ctx, FZ_ERROR_SYSTEM, "%s: %s", path, strerror(errno));
+    while ((size = fz_read(ctx, from, block, sizeof block)))
+      if (write(to, block, size) != (ssize_t)size) fz_throw(ctx, FZ_ERROR_SYSTEM, "%s: %s", path, strerror(errno));
   }
   fz_always(ctx) {
-    fz_drop_output(ctx, to);
+    if (to >= 0) close(to);
     fz_drop_stream(ctx, from);
   }
   fz_catch(ctx) copied = failed(error, error_size);
