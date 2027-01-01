@@ -36,8 +36,9 @@ make -C "$mupdf" -j"$(nproc)" build=release OUT="$out" CC="$cc" CXX="$cxx" XCFLA
   HAVE_CURL=no HAVE_GLUT=no HAVE_LIBCRYPTO=no HAVE_OBJCOPY=no HAVE_X11=no \
   "$out/libmupdf.a" "$out/libmupdf-third.a"
 
-"$cc" -std=c11 -O2 -Wall -Wextra -Werror -fPIC -I "$mupdf/include" -c book.c -o "$out/book.o"
+"$cc" -std=c11 -O2 -Wall -Wextra -Werror -fPIC -I "$mupdf/include" -I "$mupdf/source/html" -c book.c -o "$out/book.o"
+api=(book_{open,copy_sound,follow,draw,close})
 # C++ templates of both HarfBuzz have the same names. Without --force-group-allocation the app's link would mix them.
-ld -r --gc-sections --force-group-allocation --undefined={book_open,book_draw,book_close} -o "$deps/book-$1.o" \
+ld -r --gc-sections --force-group-allocation "${api[@]/#/--undefined=}" -o "$deps/book-$1.o" \
   "$out"/{book.o,libmupdf.a,libmupdf-third.a}
-objcopy --strip-unneeded --keep-global-symbol={book_open,book_draw,book_close} "$deps/book-$1.o"
+objcopy --strip-unneeded "${api[@]/#/--keep-global-symbol=}" "$deps/book-$1.o"
