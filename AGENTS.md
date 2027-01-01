@@ -6,14 +6,15 @@ Shelf is a PS5 app for ebooks and audiobooks, written in React. The framework is
 
 - `app/` is the app: `index.jsx`, the Tailwind theme, fonts, the tile's icon in `sce_sys/` and `app.json` (title ID PPSA99817). Everything in `app/notices/` ships with it, so the license of a bundled font goes there.
 - `shelf.sh` holds the framework's commit. Updating it is changing that line.
-- `patches/` holds our fixes to the framework, applied to it in name order. DESIGN.md says why each one is there.
+- `native/` is our C and C++: `book.c` opens, lays out and draws a book with MuPDF, `book_api.cpp` gives it to JavaScript, and `build.sh` holds MuPDF's commit and builds it.
+- `patches/` holds our changes to the framework, applied to it in name order. DESIGN.md says why each one is there.
 
 ## Commands
 
 The packages to install are in `.github/workflows/ci.yml`, plus Node 20 and Python 3.12 or later.
 
 - `./shelf.sh dev` opens the app on the computer and restarts it on every save. Arrows are the D-pad, Enter is Cross, Backspace is Circle.
-- `./shelf.sh test` starts the app, plays both files in `app/audio/` with skips and a pause, and presses Circle. It records the sound, and `test/tones.py` checks it.
+- `./shelf.sh test` starts the app, turns a page of the sample book, plays both files in `app/audio/` with skips and a pause, and presses Circle. `test/pages.py` checks the book's text, fonts and screenshots, and `test/tones.py` the recorded sound.
 - `./shelf.sh build` makes the PS5 app in `.ps5-react/dist/PPSA99817/`.
 
 The first run also builds the framework's dependencies, which takes a while.

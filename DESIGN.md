@@ -6,20 +6,26 @@ How Shelf works and looks, and the limits that are there on purpose. Change this
 Shelf reads ebooks, plays audiobooks, or does both at once with the spoken sentence highlighted. A book with only text or only audio works on its own.
 
 - It's a native app, because the PS5 browser can't play audio files and sound from a payload can't be heard.
-- MuPDF lays out and draws the books (#3) and FFmpeg plays the audio. The app shows what they give it and never lays out book text itself.
+- MuPDF lays out and draws the books and FFmpeg plays the audio. The app shows what they give it and never lays out book text itself.
 - PS5 React is only the shell. #4 decides if Shelf stays on it.
 - Circle goes back. On the first screen it closes Shelf.
+
+## Books
+- `native/book.c` keeps one book open. A page is a picture as big as it is on screen, so text is sharp on a 4K TV too.
+- The page's colours, margins and line height win over the book's own styles. Books get Literata for every font they don't bring.
+- Only EPUB is built in, with no fonts for Chinese, Japanese, Korean and other scripts Literata doesn't have.
+- `patches/book.patch` builds `native/` into the app. MuPDF and the framework both bring HarfBuzz, so `native/build.sh` makes one object that hides MuPDF's.
 
 ## Audio
 - The framework's `<Video>` plays the audio in an element of one pixel. Its position comes from what the sound output has played, so it's what you hear right now.
 - `patches/audio-with-cover.patch`: a cover inside an audio file counted as a video, and the player waited for its next picture after every skip, so the sound never came back.
 - An mp3 can be silent for a moment after a skip, up to about 0.13 seconds at 32 kbps. The position stays right.
-- Until the shelf lists books (#6), the app plays the two files in `app/audio/`. The tone changes at 0:10 and 0:40, so the position can be checked by ear.
+- Until the shelf lists books (#6), the app opens `app/books/quijote.epub`, then the two files in `app/audio/`. The tone changes at 0:10 and 0:40, so the position can be checked by ear.
 
 ## Look
 The book lights the room: the selected cover, blurred and darkened, is the background of every screen. A copper line is the shelf, the progress and the underline of the spoken sentence.
 
-The first story with a real screen brings this in. Until then the app shows a test screen with its own colours.
+The book's page has its look already. Around it is still a test screen, without the dock and the cover behind.
 
 Sizes here are for 1920x1080. Tailwind classes count on a screen 1280 wide, so divide by 1.5.
 

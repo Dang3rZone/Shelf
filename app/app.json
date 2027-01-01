@@ -6,5 +6,5 @@
   "resolution": "auto",
   "timeoutSeconds": 0,
   "video": true,
-  "resources": ["audio"]
+  "resources": ["assets", "audio", "books"]
 }
