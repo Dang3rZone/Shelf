@@ -1,4 +1,4 @@
 export default {theme: {extend: {
-  colors: {ink: '#1c1712', paper: '#f3e9d7', copper: '#d08c4a'},
+  colors: {room: '#111315', light: '#F2F0EB', copper: '#C8793A'},
   fontFamily: {literata: './assets/Literata-Regular.ttf'},
 }}};

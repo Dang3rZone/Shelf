@@ -30,12 +30,18 @@ case "${1:-}" in
   dev) CC=clang CXX=clang++ run dev ;;
   build) run build ;;
   test)
-    # Both files: skip 30 seconds in all, pause for one. Then Circle has to close the app before the script reaches quit.
+    # The book: a page on and back. Both audio files: skip 30 seconds in all, pause for one.
+    # Then Circle has to close the app before the script reaches quit.
+    read=wait:3000,shot:first,right,wait:500,shot:second,l1,wait:500,shot:back
     listen=wait:3000,right*2,wait:200,left,wait:200,right*2,wait:3000,confirm,wait:1000,confirm,wait:7000
     log=$(CC=clang CXX=clang++ SDL_AUDIODRIVER=disk SDL_DISKAUDIOFILE="$framework/.build/test.pcm" \
-      PS5_REACT_INPUT_SCRIPT=$listen,down,$listen,back,wait:3000,quit run preview | tee /dev/stderr)
+      PS5_REACT_INPUT_SCRIPT=$read,down,$listen,down,$listen,back,wait:3000,quit run preview | tee /dev/stderr)
     [[ $log == *"script: back"* && $log != *"script: quit"* ]] || { echo "FAIL: Circle didn't close Shelf"; exit 1; }
     python3 test/tones.py "$framework/.build/test.pcm"
+    clang -Wall -Wextra -Werror -I "$framework"/.deps/mupdf/include test/book.c \
+      "$framework"/.deps/mupdf/build/linux/libmupdf{,-third}.a -lm -o "$framework/.build/book"
+    "$framework/.build/book" app/books/quijote.epub app/assets > "$framework/.build/book.txt"
+    python3 test/pages.py app/books/quijote.epub "$framework/.build/book.txt" "$framework/.build/app/sandbox/temp0"
     ;;
   *) sed -n 2p "$0" >&2; exit 1 ;;
 esac

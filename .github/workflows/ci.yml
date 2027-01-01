@@ -24,7 +24,7 @@ jobs:
       - uses: actions/cache@v5
         with:
           path: .ps5-react/.deps
-          key: deps-${{ hashFiles('shelf.sh') }}
+          key: deps-${{ hashFiles('shelf.sh', 'native/build.sh') }}
       - run: xvfb-run -a -s "-screen 0 1920x1080x24" ./shelf.sh test
       - run: ./shelf.sh build
       - uses: actions/upload-artifact@v6
