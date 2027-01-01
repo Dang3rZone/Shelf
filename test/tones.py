@@ -16,16 +16,18 @@ def tone(samples):
     return round(crossings / 2 / 0.02 / 220) * 220
 
 
-def tones(path):
+def samples_of(path): return array("h", open(path, "rb").read())[::2]
+
+
+def tones(left):
     """(Hz, seconds) for each tone or silence."""
-    left = array("h", open(path, "rb").read())[::2]
     return [(hz, len(list(run)) * 0.02) for hz, run in groupby(tone(left[i:i + WINDOW]) for i in range(0, len(left), WINDOW))]
 
 
 clock = 0  # seconds, stopped by a pause. The mp3 is silent for a moment after a skip, which does count.
 silences = 0  # the pause, and the shelf before, between and after the two files and the folder
 heard = []  # (Hz, when it started)
-for hz, seconds in tones(sys.argv[1]):
+for hz, seconds in tones(samples_of(sys.argv[1])):
     if heard and hz == 0 and seconds > 0.8:
         silences += 1
         continue
@@ -43,10 +45,14 @@ late = heard[-1 - len(FOLDER)][1] - heard[-len(MP3) - len(FOLDER)][1] - 10
 assert abs(late) < 1, f"880 Hz started {late:+.2f} s off"
 assert silences == 5, "pause didn't stop the sound"
 
-played = tones(sys.argv[2])
-resumed = [hz for hz, _ in groupby(hz for hz, seconds in played if hz and seconds >= 0.5)]
-# The mp3 from 0:44, the book from its second sound, the m4b from 0:42 and, once it was finished, from its start, soon at twice
-# the speed, which changes how long its first tone is and not how high.
-assert resumed == [880, 660, 880, 440, 660], f"started again: {resumed}"
-first = sum(seconds for hz, seconds in played if hz == 440)
-assert 4.5 < first < 7, f"10 seconds took {first:.1f} s, with a second or two before the change"
+again = samples_of(sys.argv[2])
+played = [(hz, seconds) for hz, seconds in tones(again) if hz and seconds >= 0.1]
+resumed = [(hz, sum(seconds for _, seconds in run)) for hz, run in groupby(played, lambda tone: tone[0])]
+# The folder until the sleep timer stops it, the mp3 from 0:44, the book from its second sound, the m4b from 0:42 and,
+# once it was finished, from its start, soon at twice the speed. That changes how long its first tone is, not how high.
+assert [hz for hz, _ in resumed] == [440, 880, 660, 880, 440, 660], f"started again: {resumed}"
+assert 8 < resumed[0][1] < 10.2, f"the sleep timer stopped the first 10 seconds after {resumed[0][1]:.1f}"
+assert 4.5 < resumed[4][1] < 7, f"10 seconds at twice the speed took {resumed[4][1]:.1f}, with two before the change"
+start = next(place for place, sample in enumerate(again) if abs(sample) > 500)
+loud, quiet = (max(map(abs, again[start + second * 48000:][:24000])) for second in (0, 9))
+assert quiet < loud / 4, "the sound didn't fade out"

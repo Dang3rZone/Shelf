@@ -1,8 +1,9 @@
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 import {Image, Path, Svg, Text, tw, useController, View} from '@ps5-react/core';
 import {useCover} from './library.js';
 import {Choices, speedList} from './panel.jsx';
 import {openingPlace, soundProgress, usePlace} from './places.js';
+import {useSleep} from './sleep.js';
 import {useSound} from './sound.jsx';
 import {clock, spoken} from './time.js';
 
@@ -39,8 +40,9 @@ const Dim = ({children}) => <Text className="font-atkinson text-[22px] text-ligh
 export function Player({book}) {
   const cover = useCover(book, COVER.width, COVER.height);
   const [speed, setSpeed] = useState(openingPlace(book).speed ?? 1);
+  const [volume, setVolume] = useState(1);
   const {position, duration, paused, error, seek, setPaused, sound} = useSound(book.parts, {
-    length: book.seconds, at: openingPlace(book).at, rate: speed, onEnd: () => setPaused(true),
+    length: book.seconds, at: openingPlace(book).at, rate: speed, volume, onEnd: () => setPaused(true),
   });
   usePlace(book, {progress: soundProgress(position, duration), at: position, speed});
   const [option, setOption] = useState(-1); // the one the D-pad is on, or -1 for the sound
@@ -52,10 +54,12 @@ export function Player({book}) {
   ));
   const current = Math.max(chapters.findLastIndex(({start}) => start <= position), 0);
   const {title, start, end} = chapters[current];
+  const sleep = useSleep({paused, chapterLeft: (end - position) / speed, stop: () => setPaused(true)});
+  useEffect(() => setVolume(sleep.volume), [sleep.volume]);
   const options = [chapters.length > 1 && {
     name: 'Chapters', chosen: current, pick: index => seek(chapters[index].start),
     choices: chapters.map(({title, start, end}) => ({label: title, detail: clock(end - start)})),
-  }, speedList(speed, setSpeed)].filter(Boolean);
+  }, speedList(speed, setSpeed), sleep.list].filter(Boolean);
 
   useController(action => {
     if (list) return;

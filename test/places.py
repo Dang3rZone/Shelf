@@ -13,4 +13,6 @@ assert books["Clock.m4b"]["speed"] == 2, "the m4b didn't keep its speed"
 assert 12 < books["Clock.m4b"]["at"] < 20, "a finished book didn't start again, or not at twice the speed"
 grown = cut["books"]["2.MP3"]["at"] - books["2.MP3"]["at"]
 assert 5 < grown < 11, f"{grown} seconds kept of the last 11"
+folder = next(place for name, place in books.items() if name.startswith("Ébano"))
+assert 9 < folder["at"] < 10.5, f"the sleep timer stopped the folder at {folder['at']}, not at the end of its first chapter"
 print("places: kept")

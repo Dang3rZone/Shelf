@@ -73,7 +73,8 @@ Shelf, Listen, Read and Together, bottom centre, with a copper pill behind the a
   - The row above and the one below are ready before they slide in.
   - The room is the cover made tiny, a third as bright and big again. It waits until you stop on a book. The GPU draws it (`<Image layer>`).
   - A book without a cover is a copper one with its title.
-- **Listen**: the cover fits in 450x678 on the left. On the right the book, the chapter at 63 px, and the time left in both. The chapters are spines on a copper shelf, each as wide as it is long. Finished ones are copper, the current one is taller and fills up. With many chapters the gaps shrink before the spines do. Play is much larger than the rest, and Down goes to the chapters and the speed, each a list over the right side. A book without chapters has one spine and no list of them. The times are those of the book, whatever its speed.
+- **Listen**: the cover fits in 450x678 on the left. On the right the book, the chapter at 63 px, and the time left in both. The chapters are spines on a copper shelf, each as wide as it is long. Finished ones are copper, the current one is taller and fills up. With many chapters the gaps shrink before the spines do. Play is much larger than the rest, and Down goes to the chapters, the speed and the sleep timer, each a list over the right side. A book without chapters has one spine and no list of them. The times are those of the book, whatever its speed.
+  - The sleep timer counts while the sound plays, so a pause doesn't use it up. The sound gets quieter over the last 10 seconds.
 - **Read (#12, #14)**: one centred page by default, with text at 52 px, about 62 characters a line. The other sizes are 44, 60 and 72. Two pages is an option, and the choice is remembered.
 - **Together (#18)**: the same page as Read, following the voice. The spoken sentence is at full strength with a 4 px copper underline, the rest at about 38 percent. One slim line shows the play state and the time.
 
@@ -85,7 +86,7 @@ Shelf, Listen, Read and Together, bottom centre, with a copper pill behind the a
 | L2, R2 | change mode |
 | L1, R1 | a screen of books on the shelf, change chapter in Listen (L1 goes to the start of this one first, after 3 seconds), turn the page in Read |
 | D-pad | move over the shelf, skip 30 seconds in Listen, turn the page in Read |
-| Down | reach the chapters and the speed in Listen, and then sleep (#11), where Up goes back to the sound. The speed in Together |
+| Down | reach the chapters, the speed and the sleep timer in Listen, where Up goes back to the sound. The speed in Together |
 | Options | about Shelf, on the shelf |
 | Cross | open or play, play from a sentence in Together |
 | Square | one or two pages in Read |
