@@ -1,5 +1,6 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {AppRegistry, BackHandler, FileSystem, Image, Text, tw, useController, Video, View} from '@ps5-react/core';
+import {Probe} from './probe.jsx';
 
 const {book} = globalThis.__ps5ReactNative;
 
@@ -133,4 +134,4 @@ function App() {
   );
 }
 
-AppRegistry.registerComponent('shelf', () => App);
+AppRegistry.registerComponent('shelf', () => Probe);
