@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# build.sh linux | ps5: builds MuPDF and book.c into one object, .ps5-react/.deps/book-<target>.o.
-# The framework runs this. It has a HarfBuzz of its own, so only the functions of book.h stay visible.
+# build.sh linux | ps5: builds MuPDF, book.c and shelf.c into one object, .ps5-react/.deps/book-<target>.o.
+# The framework runs this. It has a HarfBuzz of its own, so only the functions of book.h and shelf.h stay visible.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -36,9 +36,11 @@ make -C "$mupdf" -j"$(nproc)" build=release OUT="$out" CC="$cc" CXX="$cxx" XCFLA
   HAVE_CURL=no HAVE_GLUT=no HAVE_LIBCRYPTO=no HAVE_OBJCOPY=no HAVE_X11=no \
   "$out/libmupdf.a" "$out/libmupdf-third.a"
 
-"$cc" -std=c11 -O2 -Wall -Wextra -Werror -fPIC -I "$mupdf/include" -I "$mupdf/source/html" -c book.c -o "$out/book.o"
-api=(book_{open,copy_sound,follow,draw,close})
+for file in book shelf; do
+  "$cc" -std=c11 -O2 -Wall -Wextra -Werror -fPIC -I "$mupdf/include" -I "$mupdf/source/html" -c $file.c -o "$out/$file.o"
+done
+api=(book_{open,copy_sound,follow,draw,close} shelf_{read_epub,draw})
 # C++ templates of both HarfBuzz have the same names. Without --force-group-allocation the app's link would mix them.
 ld -r --gc-sections --force-group-allocation "${api[@]/#/--undefined=}" -o "$deps/book-$1.o" \
-  "$out"/{book.o,libmupdf.a,libmupdf-third.a}
+  "$out"/{book.o,shelf.o,libmupdf.a,libmupdf-third.a}
 objcopy --strip-unneeded "${api[@]/#/--keep-global-symbol=}" "$deps/book-$1.o"

@@ -1,7 +1,7 @@
-"""Checks what `./shelf.sh test` recorded: 48 kHz stereo, 16 bit, the synced book and then both files of app/audio.
+"""Checks what `./shelf.sh test` recorded: 48 kHz stereo, 16 bit, the synced book and then both tones files.
 
 Each file plays 440 Hz until 0:10, 660 Hz until 0:40 and 880 Hz until 1:00. The book has it twice. The test skips ahead,
-back, and to the end of the first one. In each file of app/audio it skips 30 seconds ahead in all, so 880 Hz has to
+back, and to the end of the first one. In each tones file it skips 30 seconds ahead in all, so 880 Hz has to
 start 10 seconds after the file does, and it pauses for a second."""
 from array import array
 from itertools import groupby
@@ -20,7 +20,7 @@ left = array("h", open(sys.argv[1], "rb").read())[::2]
 runs = [(hz, len(list(run)) * 0.02) for hz, run in groupby(tone(left[i:i + WINDOW]) for i in range(0, len(left), WINDOW))]
 
 clock = 0  # seconds, stopped by a pause. The mp3 is silent for a moment after a skip, which does count.
-silences = 0  # the sample book, which has no sound, and the two pauses
+silences = 0  # the two pauses, and the shelf before, between and after the two files
 heard = []  # (Hz, when it started)
 for hz, seconds in runs:
     if heard and hz == 0 and seconds > 0.8:
@@ -36,4 +36,4 @@ for first in (len(BOOK), len(BOOK) + 3):
     late = heard[first + 2][1] - heard[first][1] - 10
     # Each of the five skips takes a moment to load.
     assert abs(late) < 1, f"880 Hz started {late:+.2f} s off"
-assert silences == 3, "pause didn't stop the sound"
+assert silences == 5, "pause didn't stop the sound"

@@ -4,17 +4,17 @@ How to work on Shelf, for people and coding agents. Read this first, then DESIGN
 
 Shelf is a PS5 app for ebooks and audiobooks, written in React. The framework is [PS5 React](https://github.com/JVK3R/ps5-react): `shelf.sh` fetches it at a pinned commit into `.ps5-react/`, which git ignores. Its docs are in `.ps5-react/docs/`.
 
-- `app/` is the app: `index.jsx`, the Tailwind theme, fonts, the tile's icon in `sce_sys/` and `app.json` (title ID PPSA99817). Everything in `app/notices/` ships with it, so the license of a bundled font goes there.
+- `app/` is the app: `index.jsx` with the reader and the player, `shelf.jsx` with the shelf, `library.js` that finds the books, the Tailwind theme, fonts, the tile's icon in `sce_sys/` and `app.json` (title ID PPSA99817). Everything in `app/notices/` ships with it, so the license of a bundled font goes there.
 - `shelf.sh` holds the framework's commit. Updating it is changing that line.
-- `native/` is our C and C++: `book.c` opens, lays out and draws a book with MuPDF and finds the sentence being read, `book_api.cpp` gives it to JavaScript, and `build.sh` holds MuPDF's commit and builds it.
+- `native/` is our C and C++: `book.c` opens, lays out and draws a book with MuPDF and finds the sentence being read, `shelf.c` and `shelf_audio.c` read what the shelf shows about a book, `book_api.cpp` and `shelf_api.cpp` give it all to JavaScript, and `build.sh` holds MuPDF's commit and builds it.
 - `patches/` holds our changes to the framework, applied to it in name order. DESIGN.md says why each one is there.
 
 ## Commands
 
 The packages to install are in `.github/workflows/ci.yml`, plus Node 20 and Python 3.12 or later.
 
-- `./shelf.sh dev` opens the app on the computer and restarts it on every save. Arrows are the D-pad, Enter is Cross, Backspace is Circle.
-- `./shelf.sh test` starts the app, listens to a synced copy of the sample book made by `test/sync.py`, turns a page of the sample book, plays both files in `app/audio/` with skips and a pause, and presses Circle. `test/together.py` checks the highlight, `test/pages.py` the book's text, fonts and screenshots, and `test/tones.py` the recorded sound.
+- `./shelf.sh dev` opens the app on the computer and restarts it on every save. Its books go in `.ps5-react/.build/app/sandbox/data/shelf/`. Arrows are the D-pad, Enter is Cross, Backspace is Circle.
+- `./shelf.sh test` starts the app with a shelf of its own, the 200 books of `test/library.py`. It listens to a synced copy of the sample book made by `test/sync.py`, turns a page of the sample book, plays both tones files with skips and a pause, goes along the shelf, and starts the app again. `test/shelf.py` checks the shelf, `test/together.py` the highlight, `test/pages.py` the book's text, fonts and screenshots, and `test/tones.py` the recorded sound.
 - `./shelf.sh build` makes the PS5 app in `.ps5-react/dist/PPSA99817/`.
 
 The first run also builds the framework's dependencies, which takes a while.

@@ -2,14 +2,17 @@
 
 A PS5 app to read ebooks, listen to audiobooks, or do both at once with the spoken sentence highlighted.
 
-It's at an early stage: for now it opens one sample chapter and plays two test sounds. [DESIGN.md](DESIGN.md) says where it's going, and [AGENTS.md](AGENTS.md) how to build and install it.
+Put your books in a folder called `shelf` in `/data`, or at the top of a USB or M.2 drive: `.epub`, `.m4b`, `.m4a` and `.mp3` files. An EPUB that comes with its sound is read aloud.
+
+It's at an early stage. [DESIGN.md](DESIGN.md) says where it's going, and [AGENTS.md](AGENTS.md) how to build and install it.
 
 ## Credits
 
 - [MuPDF](https://mupdf.com), by Artifex Software, lays out and draws the books. AGPL-3.0.
 - [FFmpeg](https://ffmpeg.org) plays the audio. LGPL-3.0.
 - [PS5 React](https://github.com/JVK3R/ps5-react), created by half144 and PS5 React contributors, is the app's shell. GPL-3.0.
-- [Literata](https://github.com/googlefonts/literata), by The Literata Project Authors, is the font. OFL-1.1.
-- The sample chapter is from Don Quijote de la Mancha by Miguel de Cervantes, in the public domain.
+- [Literata](https://github.com/googlefonts/literata), by The Literata Project Authors, is the font of the books. OFL-1.1.
+- [Atkinson Hyperlegible](https://www.brailleinstitute.org/freefont), by the Braille Institute of America, is the font of everything else. OFL-1.1.
+- The sample chapter in `test/` is from Don Quijote de la Mancha by Miguel de Cervantes, in the public domain.
 
 Shelf is under the [AGPL-3.0](LICENSE). The licenses of everything inside it ship in the app's `notices` folder.

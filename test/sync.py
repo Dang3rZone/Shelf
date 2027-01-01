@@ -36,6 +36,8 @@ files["chapter1.smil"] = "\n".join([
 files["chapter2.mp3"] = files["chapter1.mp3"]
 files["content.opf"] = files["content.opf"].replace(
     b'href="chapter1.xhtml"', b'href="chapter1.xhtml" media-overlay="overlay1"').replace(
-    b"</manifest>", b'<item id="overlay1" href="chapter1.smil" media-type="application/smil+xml"/>\n</manifest>')
+    b"</manifest>", b'<item id="overlay1" href="chapter1.smil" media-type="application/smil+xml"/>\n</manifest>').replace(
+    b"</dc:title>", b', read aloud</dc:title>\n<meta property="media:duration" refines="#overlay1">0:01:00</meta>\n'
+                    b'<meta property="media:duration">0:02:00</meta>')
 with ZipFile(sys.argv[2], "w") as synced:
     for name, data in files.items(): synced.writestr(name, data)
