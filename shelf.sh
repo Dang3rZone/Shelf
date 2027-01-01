@@ -30,28 +30,41 @@ case "${1:-}" in
   dev) CC=clang CXX=clang++ run dev ;;
   build) run build ;;
   test)
-    # A synced book: skip ahead, let the page turn, skip back, and go on to its second sound. The sample book: a page
-    # on and back. Both audio files: skip 30 seconds in all, pause for one. Then Circle has to close the app before
-    # the script reaches quit.
-    together=wait:3000,shot:start,right,wait:500,shot:ahead,wait:3500,shot:turned,left,wait:500,shot:behind
+    # An empty shelf, and then the 200 books of test/library.py. The synced book: skip ahead, let the page turn, skip back, and go on to
+    # its second sound. The sample book: a page on and back. Both audio files: skip 30 seconds in all, pause for one.
+    # Then along the shelf with the D-pad held. Circle has to go back to the shelf each time and then close the app
+    # before the script reaches quit. The last start has to find the last opened book.
+    together=confirm,wait:3000,shot:start,right,wait:500,shot:ahead,wait:3500,shot:turned,left,wait:500,shot:behind
     for _ in 1 2 3 4 5; do together+=,right,wait:200; done
-    together+=,wait:3500,shot:next,right,wait:500
-    read=wait:3000,shot:first,right,wait:500,shot:second,l1,wait:500,shot:back
-    listen=wait:3000,right*2,wait:200,left,wait:200,right*2,wait:3000,confirm,wait:1000,confirm,wait:7000
-    synced=$framework/test/app/books/test.epub
-    rm -rf "$framework/test" && mkdir "$framework/test" && cp -r "$app" "$framework/test"
-    python3 test/sync.py app/books/quijote.epub "$synced"
-    app=$framework/test/app
-    log=$(CC=clang CXX=clang++ SDL_AUDIODRIVER=disk SDL_DISKAUDIOFILE="$framework/.build/test.pcm" \
-      PS5_REACT_INPUT_SCRIPT=$together,down,$read,down,$listen,down,$listen,back,wait:3000,quit run preview | tee /dev/stderr)
-    [[ $log == *"script: back"* && $log != *"script: quit"* ]] || { echo "FAIL: Circle didn't close Shelf"; exit 1; }
+    together+=,wait:3500,shot:next,right,wait:500,back
+    read=confirm,wait:3000,shot:first,right,wait:500,shot:second,l1,wait:500,shot:back,back
+    listen=confirm,wait:3000,right*2,wait:200,left,wait:200,right*2,wait:3000,confirm,wait:1000,confirm,wait:7000,back
+    along=right*32,wait:2000,shot:held,left*5,wait:2000,shot:turned-back,right*180,wait:2000,shot:end
+    sandbox=$framework/.build/test/sandbox
+    rm -rf "$framework/test" "$sandbox" && cp -r "$app" "$framework/test"
+    app=$framework/test # with a shelf apart from the one of ./shelf.sh dev
+    preview() {
+      local log
+      log=$(CC=clang CXX=clang++ SDL_AUDIODRIVER=disk SDL_DISKAUDIOFILE="$framework/.build/$1.pcm" \
+        PS5_REACT_INPUT_SCRIPT=wait:4000,$2,back,wait:3000,quit run preview | tee /dev/stderr)
+      [[ $log == *"script: back"* && $log != *"script: quit"* ]] || { echo "FAIL: Circle didn't close Shelf"; exit 1; }
+    }
+    preview empty shot:empty
+    python3 test/library.py "$sandbox/data/shelf"
+    preview test "shot:arbol,right*5,$together,wait:2000,shot:returned,left,$read,left*2,$listen,wait:1000,right,$listen,$along,confirm,wait:500,back"
+    preview again shot:again
     python3 test/tones.py "$framework/.build/test.pcm"
     clang -Wall -Wextra -Werror -I "$framework"/.deps/mupdf/include -I "$framework"/.deps/mupdf/source/html test/book.c \
       "$framework"/.deps/mupdf/build/linux/libmupdf{,-third}.a -lm -o "$framework/.build/book"
-    "$framework/.build/book" app/books/quijote.epub app/assets > "$framework/.build/book.txt"
-    python3 test/pages.py app/books/quijote.epub "$framework/.build/book.txt" "$framework/.build/app/sandbox/temp0"
-    "$framework/.build/book" "$synced" app/assets > "$framework/.build/synced.txt"
-    python3 test/together.py "$synced" "$framework/.build/synced.txt" "$framework/.build/app/sandbox/temp0"
+    "$framework/.build/book" test/quijote.epub app/assets > "$framework/.build/book.txt"
+    python3 test/pages.py test/quijote.epub "$framework/.build/book.txt" "$sandbox/temp0"
+    "$framework/.build/book" "$sandbox/data/shelf/synced.epub" app/assets > "$framework/.build/synced.txt"
+    python3 test/together.py "$sandbox/data/shelf/synced.epub" "$framework/.build/synced.txt" "$sandbox/temp0"
+    ffmpeg=$(echo "$framework"/.deps/ffmpeg-*-desktop-linux/prefix)
+    clang -Wall -Wextra -Werror -I "$ffmpeg/include" test/shelf.c native/shelf_audio.c "$framework/.deps/book-linux.o" \
+      "$ffmpeg"/lib/lib{avformat,avcodec,swresample,avutil}.a -lm -lz -lssl -lcrypto -lpthread -o "$framework/.build/shelf"
+    "$framework/.build/shelf" "$sandbox"/data/shelf/* > "$framework/.build/shelf.txt"
+    python3 test/shelf.py "$framework/.build/shelf.txt" "$sandbox/temp0"
     ;;
   *) sed -n 2p "$0" >&2; exit 1 ;;
 esac

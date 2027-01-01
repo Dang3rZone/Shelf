@@ -1,5 +1,6 @@
 #include "book.h"
 
+#include "epub.h"
 #include "html-imp.h" // MuPDF's own, for where it put every word
 
 #include <errno.h>
@@ -65,8 +66,7 @@ static int failed(char *error, int error_size) {
   return 0;
 }
 
-// "0:01:02.5", "62.5s", "1.5min" or "500ms".
-static double seconds(const char *clock, double missing) {
+double epub_seconds(const char *clock, double missing) {
   double total = 0;
   char *rest;
   if (!clock) return missing;
@@ -77,14 +77,27 @@ static double seconds(const char *clock, double missing) {
   return total * (!strcmp(rest, "ms") ? 0.001 : !strcmp(rest, "min") ? 60 : !strcmp(rest, "h") ? 3600 : 1);
 }
 
-// The name inside the EPUB of what `href` in the file `from` points to.
+void epub_resolve(fz_context *c, const char *from, const char *href, char *name, size_t size) {
+  if (!href) fz_throw(c, FZ_ERROR_FORMAT, "%s names no file", from);
+  fz_dirname(name, from, size);
+  fz_strlcat(name, "/", size);
+  fz_strlcat(name, href, size);
+  fz_cleanname(fz_urldecode(name));
+}
+
 static char *resolve(const char *from, const char *href) {
   char name[2048];
-  if (!href) fz_throw(ctx, FZ_ERROR_FORMAT, "%s names no file", from);
-  fz_dirname(name, from, sizeof name);
-  fz_strlcat(name, "/", sizeof name);
-  fz_strlcat(name, href, sizeof name);
-  return fz_pool_strdup(ctx, pool, fz_cleanname(fz_urldecode(name)));
+  epub_resolve(ctx, from, href, name, sizeof name);
+  return fz_pool_strdup(ctx, pool, name);
+}
+
+fz_xml *epub_package(fz_context *c, fz_archive *archive, char *name, size_t size) {
+  fz_xml *container = fz_try_parse_xml_archive_entry(c, archive, "META-INF/container.xml", 0);
+  const char *path = fz_xml_att(fz_xml_find_dfs(container, "rootfile", NULL, NULL), "full-path");
+  const int named = !!path;
+  if (named) fz_strlcpy(name, path, size);
+  fz_drop_xml(c, container);
+  return named ? fz_parse_xml_archive_entry(c, archive, name, 0) : NULL;
 }
 
 // Reads a Media Overlay, the SMIL file with the clips of a chapter.
@@ -101,8 +114,8 @@ static void read_overlay(const char *name) {
       if (!strchr(next.text, '#')) continue;
       next.audio = resolve(name, fz_xml_att(audio, "src"));
       next.sound = last ? last->sound + !!strcmp(last->audio, next.audio) : 0;
-      next.start = seconds(fz_xml_att(audio, "clipBegin"), 0);
-      next.end = seconds(fz_xml_att(audio, "clipEnd"), INFINITY);
+      next.start = epub_seconds(fz_xml_att(audio, "clipBegin"), 0);
+      next.end = epub_seconds(fz_xml_att(audio, "clipEnd"), INFINITY);
       clips = fz_realloc_array(ctx, clips, clip_count + 1, clip);
       clips[clip_count++] = next;
     }
@@ -113,21 +126,16 @@ static void read_overlay(const char *name) {
 
 // Reads the clips of every chapter, in reading order. Most books have none.
 static void read_clips(void) {
-  fz_xml *container = fz_try_parse_xml_archive_entry(ctx, zip, "META-INF/container.xml", 0), *package = NULL;
-  const char *name = fz_xml_att(fz_xml_find_dfs(container, "rootfile", NULL, NULL), "full-path");
-  fz_var(package);
+  char name[2048];
+  fz_xml *package = epub_package(ctx, zip, name, sizeof name);
   fz_try(ctx) {
-    if (name) package = fz_parse_xml_archive_entry(ctx, zip, name, 0);
     for (fz_xml *ref = fz_xml_find_dfs(package, "itemref", NULL, NULL); ref; ref = fz_xml_find_next(ref, "itemref")) {
       fz_xml *chapter = fz_xml_find_dfs(package, "item", "id", fz_xml_att(ref, "idref"));
       const char *overlay = fz_xml_att(chapter, "media-overlay");
       if (overlay) read_overlay(resolve(name, fz_xml_att(fz_xml_find_dfs(package, "item", "id", overlay), "href")));
     }
   }
-  fz_always(ctx) {
-    fz_drop_xml(ctx, package);
-    fz_drop_xml(ctx, container);
-  }
+  fz_always(ctx) fz_drop_xml(ctx, package);
   fz_catch(ctx) fz_rethrow(ctx);
 }
 

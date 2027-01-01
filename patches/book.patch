@@ -1,39 +1,41 @@
 diff --git a/native/desktop/CMakeLists.txt b/native/desktop/CMakeLists.txt
-index fc366d1..0d5103a 100644
+index fc366d1..5d79e58 100644
 --- a/native/desktop/CMakeLists.txt
 +++ b/native/desktop/CMakeLists.txt
 @@ -52,6 +52,8 @@ if(APPLE)
    target_compile_definitions(ps5-react-preview PRIVATE GL_SILENCE_DEPRECATION)
  endif()
  target_link_libraries(ps5-react-preview PRIVATE SDL2::SDL2 OpenGL::GL CURL::libcurl Threads::Threads LibArchive::LibArchive LibLZMA::LibLZMA OpenSSL::Crypto ZLIB::ZLIB er-bridge-quickjs er-software harfbuzz sheenbidi)
-+target_sources(ps5-react-preview PRIVATE ../../../native/book_api.cpp)
++target_sources(ps5-react-preview PRIVATE ../../../native/book_api.cpp ../../../native/shelf_api.cpp ../../../native/shelf_audio.c)
 +target_link_libraries(ps5-react-preview PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../.deps/book-linux.o")
  # Video: the pinned FFmpeg, built static by tools/ffmpeg.py.
  # BEFORE: Homebrew's own FFmpeg headers sit in the SDL include directory, and must not be the ones seen.
  target_include_directories(ps5-react-preview BEFORE PRIVATE "${FFMPEG_PREFIX}/include")
 diff --git a/native/shared/host_api.cpp b/native/shared/host_api.cpp
-index aca863d..c971d02 100644
+index aca863d..b6d2d1e 100644
 --- a/native/shared/host_api.cpp
 +++ b/native/shared/host_api.cpp
-@@ -703,6 +703,8 @@ constexpr Function kUpdate[] = {{"arm", update_arm, 1}};
+@@ -703,6 +703,9 @@ constexpr Function kUpdate[] = {{"arm", update_arm, 1}};
  constexpr Function kPayloads[] = {{"send", payloads_send, 4}};
  } // namespace
  
 +JSValue shelf_book_api(JSContext* ctx); // ../../../native/book_api.cpp
++JSValue shelf_api(JSContext* ctx);      // ../../../native/shelf_api.cpp
 +
  void ps5_react_install_host_api(JSContext* ctx) {
    timespec now = {};
    clock_gettime(CLOCK_REALTIME, &now);
-@@ -733,6 +735,7 @@ void ps5_react_install_host_api(JSContext* ctx) {
+@@ -733,6 +736,8 @@ void ps5_react_install_host_api(JSContext* ctx) {
    JS_SetPropertyStr(ctx, api, "sound", ps5_react_sound_api(ctx));
    JS_SetPropertyStr(ctx, api, "audioOutput", ps5_react_audio_output_api(ctx));
    JS_SetPropertyStr(ctx, api, "keyboard", ps5_react_keyboard_api(ctx));
 +  JS_SetPropertyStr(ctx, api, "book", shelf_book_api(ctx));
++  JS_SetPropertyStr(ctx, api, "shelf", shelf_api(ctx));
    JSValue global = JS_GetGlobalObject(ctx);
    JS_SetPropertyStr(ctx, global, "__ps5ReactNative", api);
    JS_FreeValue(ctx, global);
 diff --git a/tools/build_ps5.py b/tools/build_ps5.py
-index 58dd0e4..db7c440 100644
+index 58dd0e4..4ab989e 100644
 --- a/tools/build_ps5.py
 +++ b/tools/build_ps5.py
 @@ -188,6 +188,8 @@ def main():
@@ -41,7 +43,7 @@ index 58dd0e4..db7c440 100644
          # OpenSSL names getaddrinfo and its family, which titles are not given: lookups that fail instead.
          sources.append(ROOT / "native/ps5/netdb_offline.c")
 +    run([ROOT.parent / "native/build.sh", "ps5"], env=env, log=BUILD / "book.log")
-+    sources.append(ROOT.parent / "native/book_api.cpp")
++    sources.extend(ROOT.parent / "native" / name for name in ("book_api.cpp", "shelf_api.cpp", "shelf_audio.c"))
      # Video: the player and the pinned FFmpeg, only in apps that ask for them.
      video_libs, video_stubs = [], []
      if config.get("video"):

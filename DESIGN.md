@@ -8,7 +8,14 @@ Shelf reads ebooks, plays audiobooks, or does both at once with the spoken sente
 - It's a native app, because the PS5 browser can't play audio files and sound from a payload can't be heard.
 - MuPDF lays out and draws the books and FFmpeg plays the audio. The app shows what they give it and never lays out book text itself.
 - PS5 React is only the shell. #4 decides if Shelf stays on it.
-- Circle goes back. On the first screen it closes Shelf.
+- Circle goes back. On the shelf it closes Shelf.
+
+## Finding books
+- Every drive can have one folder called `shelf`: in `/data`, and at the top of extended storage, the M.2 and USB drives. A drive that's missing is skipped. Shelf looks once, when it starts.
+- The files right in it are the books, told apart by their name: `.epub`, `.m4b`, `.m4a` and `.mp3`. Folders inside it wait for #8 and #17.
+- Titles, authors and covers come from the files. A book that doesn't say its title gets its file's name.
+- They're read on a thread of their own, next to the open book, because a cover takes too long for one frame. Only the covers around the selected one are kept, so 200 books take no more memory than ten.
+- The last opened book is in `/download0/last-book`.
 
 ## Books
 - `native/book.c` keeps one book open. A page is a picture as big as it is on screen, so text is sharp on a 4K TV too.
@@ -20,7 +27,6 @@ Shelf reads ebooks, plays audiobooks, or does both at once with the spoken sente
 - The framework's `<Video>` plays the audio in an element of one pixel. Its position comes from what the sound output has played, so it's what you hear right now.
 - `patches/audio-with-cover.patch`: a cover inside an audio file counted as a video, and the player waited for its next picture after every skip, so the sound never came back.
 - An mp3 can be silent for a moment after a skip, up to about 0.13 seconds at 32 kbps. The position stays right.
-- Until the shelf lists books (#6), the app opens `app/books/quijote.epub`, then the two files in `app/audio/`. The tone changes at 0:10 and 0:40, so the position can be checked by ear. A `test.epub` put in `books/` comes first. Its name is fixed because the console can't list the app's own folder.
 
 ## Read along
 - A book with sound is an EPUB 3 with Media Overlays: a file per chapter says which element is read when.
@@ -32,7 +38,7 @@ Shelf reads ebooks, plays audiobooks, or does both at once with the spoken sente
 ## Look
 The book lights the room: the selected cover, blurred and darkened, is the background of every screen. A copper line is the shelf, the progress and the underline of the spoken sentence.
 
-The book's page has its look already. Around it is still a test screen, without the dock and the cover behind.
+The shelf and the book's page have their look already. Around the page is still a test screen, without the dock and the cover behind.
 
 Sizes here are for 1920x1080. Tailwind classes count on a screen 1280 wide, so divide by 1.5.
 
@@ -44,14 +50,17 @@ Sizes here are for 1920x1080. Tailwind classes count on a screen 1280 wide, so d
 | Page | #EAE4D9 with #1F1B17 for its text |
 
 - Literata for titles and books, Atkinson Hyperlegible for the interface.
-- No text under 28 px. The TV is far away.
-- Movement uses springs, and backgrounds crossfade. The framework can't draw drop shadows or animate colours.
+- No text under 28 px. The TV is far away. And none over 100 px: the framework can't make bigger letters for a 4K TV.
+- Movement uses springs, and backgrounds crossfade. The framework can't draw drop shadows or animate colours, and only scales things up to 512 px.
 
 ## Dock
 Shelf, Listen, Read and Together, bottom centre, with a copper pill behind the active one and L2 and R2 at its ends. A mode the book can't do is dimmed and skipped. It hides while reading, and any button brings it back for about 2 seconds.
 
 ## Screens
-- **Shelf (#6)**: covers stand on a copper line that runs off both sides. The selected one is in the middle at 414x620, the others are 254x380. Its title is on top at 112 px, smaller when it's long and never cut, then the author, the time left and marks for text and audio. The last opened book starts selected.
+- **Shelf**: covers stand on a copper line that runs off both sides, by title. The selected one is in the middle and fits in 414x620, the others in 254x380. None is cropped, so an audiobook's square cover is lower. Its title is on top at 100 px, smaller when it's long, then the author, how long its sound is and marks for text and audio. The last opened book starts selected. The time left and the progress come with #9.
+  - The covers and the room are `<Image layer>`, which the GPU draws, so moving them costs almost nothing. The framework has 8 of those at once and draws the rest itself.
+  - The room is the cover made tiny, a third as bright and big again. It waits until you stop on a book.
+  - A book without a cover is a copper one with its title.
 - **Listen (#7)**: the cover at 452x678 on the left and the chapter title at 74 px. The chapters are spines on a shelf, each as wide as it is long. Finished ones are copper, the current one is taller and fills up. With many chapters the gaps shrink before the spines do.
 - **Read (#12, #14)**: one centred page by default, with text at 52 px, about 62 characters a line. The other sizes are 44, 60 and 72. Two pages is an option, and the choice is remembered.
 - **Together (#18)**: the same page as Read, following the voice. The spoken sentence is at full strength with a 4 px copper underline, the rest at about 38 percent. One slim line shows the play state and the time.

@@ -1,11 +1,10 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
-import {AppRegistry, BackHandler, FileSystem, Image, Text, tw, useController, Video, View} from '@ps5-react/core';
+import {AppRegistry, BackHandler, Image, Text, tw, useController, Video, View} from '@ps5-react/core';
+import {findBooks, rememberOpened} from './library.js';
+import {EmptyShelf, Shelf} from './shelf.jsx';
 
 const {book} = globalThis.__ps5ReactNative;
 
-// The console can't list /app0, so a book to try out has a fixed name.
-const FILES = ['books/test.epub', 'books/quijote.epub', 'audio/tones.m4b', 'audio/tones.mp3']
-  .filter(file => FileSystem.exists(`/app0/${file}`));
 const SKIP = 10;
 const PAGE = tw`w-[1144px] h-[640px]`; // 1716x960 on a screen 1920 wide, where text is 52
 const EM = PAGE.height * 52 / 960;
@@ -14,7 +13,7 @@ const clock = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(second
 
 const Hint = ({children}) => (
   <Text className="font-literata text-xl text-copper">
-    {`${children}    Up, down: other file    Circle: exit    Made with MuPDF and FFmpeg`}
+    {`${children}    Circle: back to the shelf    Made with MuPDF and FFmpeg`}
   </Text>
 );
 
@@ -78,10 +77,10 @@ function Together({source, number, onEnd}) {
   );
 }
 
-function Reader({file}) {
+function Reader({path}) {
   const [view, setView] = useState(() => {
     try {
-      const {pages, sounds} = book.open(`/app0/${file}`, PAGE.width, PAGE.height, EM);
+      const {pages, sounds} = book.open(path, PAGE.width, PAGE.height, EM);
       return {pages, sounds, number: 0, source: sounds && book.sound(0)};
     } catch (failure) {
       return {error: failure.message};
@@ -97,14 +96,14 @@ function Reader({file}) {
   return source ? <Together key={number} source={source} number={number} onEnd={playNext} /> : <Pages pages={pages} />;
 }
 
-function Player({file}) {
-  const {time, state, sound} = useSound(`/app0/${file}`, {repeat: true});
+function Player({path, title}) {
+  const {time, state, sound} = useSound(path, {repeat: true});
 
   return (
     <>
       {sound}
-      <Text className="font-literata text-4xl text-light">{file}</Text>
-      <Text className="font-literata text-8xl text-light">{time}</Text>
+      <Text className="font-literata text-4xl text-light text-center">{title}</Text>
+      <Text className="font-literata text-[67px] text-light">{time}</Text>
       <Text className="font-literata text-2xl text-copper">{state}</Text>
       <Hint>{`Cross: play or pause    Left, right: ${SKIP} seconds`}</Hint>
     </>
@@ -112,25 +111,31 @@ function Player({file}) {
 }
 
 function App() {
-  const [index, setIndex] = useState(0);
-  const file = FILES[index];
-  const Content = file.endsWith('.epub') ? Reader : Player;
+  const [books, setBooks] = useState(null);
+  const [opened, setOpened] = useState(null);
 
-  // Circle leaves Shelf when no screen has taken it.
+  useEffect(() => { findBooks().then(setBooks); }, []);
+
+  // Circle goes back to the shelf, and from there it leaves.
   useEffect(() => {
-    const listener = BackHandler.addEventListener('hardwareBackPress', () => BackHandler.exitApp());
+    const listener = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (opened) setOpened(null);
+      else BackHandler.exitApp();
+      return true;
+    });
     return () => listener.remove();
-  }, []);
+  }, [opened]);
 
-  useController(action => {
-    if (action === 'up' || action === 'down') setIndex((index + 1) % FILES.length);
-  });
+  const open = book => {
+    rememberOpened(book);
+    setOpened(book);
+  };
 
-  return (
-    <View className="w-screen h-screen items-center justify-center gap-4 bg-room">
-      <Content key={file} file={file} />
-    </View>
-  );
+  let screen = <Text className="font-atkinson text-2xl text-light">Looking for your books</Text>;
+  if (opened) screen = opened.text ? <Reader {...opened} /> : <Player {...opened} />;
+  else if (books) screen = books.length ? <Shelf books={books} onOpen={open} /> : <EmptyShelf />;
+
+  return <View className="w-screen h-screen items-center justify-center gap-4 bg-room">{screen}</View>;
 }
 
 AppRegistry.registerComponent('shelf', () => App);
