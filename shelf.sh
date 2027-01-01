@@ -30,10 +30,11 @@ case "${1:-}" in
   dev) CC=clang CXX=clang++ run dev ;;
   build) run build ;;
   test)
-    # An empty shelf, where the 200 books of test/library.py turn up and the first one goes. Started again, the synced book: skip ahead, let the page turn, skip back, and go on to
-    # its second sound. The sample book: a page on and back. The m4b: on and back by
-    # chapter, and to the last one from the list. The mp3, which has none: skip on, back and on, and pause for a second.
-    # Then over the shelf by page, by row and by book. Circle has to go back to the shelf each time and then close the app
+    # First an empty shelf, where the 200 books of test/library.py turn up and the first one goes.
+    # Then the synced book: skip ahead, let the page turn, skip back, and go on to its second sound. The sample book: a
+    # page on and back. The m4b: on and back by chapter, and to the last one from the list. The mp3, which has none: skip
+    # on, back and on, and pause for a second. The folder: to its second file, back to the first, and on until the third.
+    # Over the shelf by page, by row and by book. Circle has to go back to the shelf each time and then close the app
     # before the script reaches quit. The last start has to find the last opened book.
     together=confirm,wait:3000,shot:start,right,wait:500,shot:ahead,wait:3500,shot:turned,left,wait:500,shot:behind
     for _ in 1 2 3 4 5; do together+=,right,wait:200; done
@@ -41,7 +42,8 @@ case "${1:-}" in
     read=confirm,wait:3000,shot:first,right,wait:500,shot:second,l1,wait:500,shot:back,back
     m4b=confirm,wait:3000,shot:chapter1,r1,wait:2000,r1,wait:2000,shot:chapter3,l1,wait:2000,down,confirm,wait:300,down,confirm,wait:2000,back
     mp3=confirm,wait:3000,right,wait:3000,left,wait:1000,right,confirm,wait:1000,confirm,wait:7000,back
-    along=r1,down,wait:2000,shot:held,left*5,wait:2000,shot:back-a-row,down*25,right*4,wait:2000,shot:end,l1,wait:2000,shot:page-up,right
+    folder=confirm,wait:3000,r1,wait:2000,left,wait:2000,r1,wait:12000,back
+    along=r1,down,wait:2000,shot:held,left*5,wait:2000,shot:back-a-row,down*25,right*4,wait:2000,shot:end,$folder,l1,wait:2000,shot:page-up,right
     sandbox=$framework/.build/test/sandbox
     rm -rf "$framework/test" "$sandbox" && cp -r "$app" "$framework/test"
     app=$framework/test # with a shelf apart from the one of ./shelf.sh dev

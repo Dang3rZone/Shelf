@@ -14,7 +14,7 @@ typedef struct {
 } shelf_chapter;
 
 typedef struct {
-  char title[256], author[256]; // empty when the file doesn't say
+  char title[256], album[256], author[256]; // empty when the file doesn't say
   double seconds;               // how long its sound is, 0 when the file doesn't say
   int sound;
   shelf_chapter *chapters;      // to free, and only for an audio file

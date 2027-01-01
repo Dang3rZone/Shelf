@@ -20,7 +20,7 @@ left = array("h", open(sys.argv[1], "rb").read())[::2]
 runs = [(hz, len(list(run)) * 0.02) for hz, run in groupby(tone(left[i:i + WINDOW]) for i in range(0, len(left), WINDOW))]
 
 clock = 0  # seconds, stopped by a pause. The mp3 is silent for a moment after a skip, which does count.
-silences = 0  # the pause, and the shelf before, between and after the two files
+silences = 0  # the pause, and the shelf before, between and after the two files and the folder
 heard = []  # (Hz, when it started)
 for hz, seconds in runs:
     if heard and hz == 0 and seconds > 0.8:
@@ -33,8 +33,9 @@ print("heard:", ", ".join(f"{hz} Hz at {start:.2f} s" for hz, start in heard))
 BOOK = [440, 660, 440, 660, 880, 440, 660]
 M4B = [440, 660, 880, 660, 880]  # chapter 1, 2, 3, back to 2, and 3 from the list
 MP3 = [440, 660, 440, 660, 880]
-assert [hz for hz, _ in heard] == BOOK + M4B + MP3, "the book or a file didn't play through its tones"
-late = heard[-1][1] - heard[-len(MP3)][1] - 10
+FOLDER = [440, 660, 440, 660, 880]  # file 1, 2, 1, and then 2 until 10 follows by itself
+assert [hz for hz, _ in heard] == BOOK + M4B + MP3 + FOLDER, "the book or a file didn't play through its tones"
+late = heard[-1 - len(FOLDER)][1] - heard[-len(MP3) - len(FOLDER)][1] - 10
 # Each of the three skips takes a moment to load.
 assert abs(late) < 1, f"880 Hz started {late:+.2f} s off"
-assert silences == 4, "pause didn't stop the sound"
+assert silences == 5, "pause didn't stop the sound"

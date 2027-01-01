@@ -36,6 +36,7 @@ void shelf_read_audio(const char *path, int want_cover, shelf_book *found) {
   } else {
     // An audiobook's artist can be who reads it, and its album artist who wrote it.
     copy_tag(format->metadata, "title", found->title, sizeof found->title);
+    copy_tag(format->metadata, "album", found->album, sizeof found->album);
     copy_tag(format->metadata, "artist", found->author, sizeof found->author);
     copy_tag(format->metadata, "album_artist", found->author, sizeof found->author);
     copy_chapters(format, found);

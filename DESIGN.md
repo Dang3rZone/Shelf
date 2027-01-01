@@ -12,7 +12,8 @@ Shelf reads ebooks, plays audiobooks, or does both at once with the spoken sente
 
 ## Finding books
 - Every drive can have one folder called `shelf`: in `/data`, and at the top of extended storage, the M.2 and USB drives. A drive that's missing is skipped. Shelf looks again every 3 seconds while the shelf is on screen, so books and drives come and go by themselves. A file whose size changed is read again, because it can still be on its way.
-- The files right in it are the books, told apart by their name: `.epub`, `.m4b`, `.m4a` and `.mp3`. Folders inside it wait for #8 and #17.
+- The files right in it are the books, told apart by their name: `.epub`, `.m4b`, `.m4a` and `.mp3`.
+- The sounds in a folder are one book, in the order of their names with 2 before 10. It gets the title of their album, or the folder's name, and a picture in there is its cover, one called cover, folder or front first. An EPUB in a folder is a book of its own until #17. Folders inside a folder aren't read.
 - Titles, authors and covers come from the files. A book that doesn't say its title gets its file's name.
 - They're read on a thread of their own, next to the open book, because a cover takes too long for one frame. Only the covers around the selected one are kept, so 200 books take no more memory than 40.
 - The last opened book is in `/download0/last-book`.
@@ -27,6 +28,8 @@ Shelf reads ebooks, plays audiobooks, or does both at once with the spoken sente
 - The framework's `<Video>` plays the audio in an element of one pixel. Its position comes from what the sound output has played, so it's what you hear right now.
 - `patches/audio-with-cover.patch`: a cover inside an audio file counted as a video, and the player waited for its next picture after every skip, so the sound never came back.
 - An mp3 can be silent for a moment after a skip, up to about 0.13 seconds at 32 kbps. The position stays right.
+
+- A book of several files plays them one after another. Each is a chapter, unless it has chapters of its own. Its length is the sum of what each file says, so an mp3 that gets its own length wrong moves the ones after it.
 
 ## Read along
 - A book with sound is an EPUB 3 with Media Overlays: a file per chapter says which element is read when.

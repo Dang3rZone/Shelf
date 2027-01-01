@@ -37,7 +37,7 @@ function Pages({pages}) {
 
 // The page follows the voice.
 function Together({source, number, onEnd}) {
-  const {position, duration, paused, error, seek, setPaused, sound} = useSound(source, {onEnd, progressUpdateInterval: 100});
+  const {position, duration, paused, error, seek, setPaused, sound} = useSound([{path: source, start: 0}], {onEnd, progressUpdateInterval: 100});
   const [sentence, page] = book.follow(number, position);
   const image = useMemo(() => book.draw(page, sentence), [page, sentence]);
 

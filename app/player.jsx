@@ -37,14 +37,13 @@ const Dim = ({children}) => <Text className="font-atkinson text-[22px] text-ligh
 
 export function Player({book}) {
   const cover = useCover(book, COVER.width, COVER.height);
-  const {position, duration, paused, error, seek, setPaused, sound} = useSound(book.path, {onEnd: () => setPaused(true)});
+  const {position, duration, paused, error, seek, setPaused, sound} = useSound(book.parts, {length: book.seconds, onEnd: () => setPaused(true)});
   const [option, setOption] = useState(-1); // the one the D-pad is on, or -1 for the sound
   const [list, setList] = useState(null);
 
-  const length = duration || book.seconds;
   const starts = book.chapters.length ? book.chapters : [{title: '', start: 0}];
   const chapters = starts.map(({title, start}, index) => (
-    {title: title || (index || starts[1] ? `Chapter ${index + 1}` : book.title), start, end: starts[index + 1]?.start ?? length}
+    {title: title || (index || starts[1] ? `Chapter ${index + 1}` : book.title), start, end: starts[index + 1]?.start ?? duration}
   ));
   const current = Math.max(chapters.findLastIndex(({start}) => start <= position), 0);
   const {title, start, end} = chapters[current];
@@ -64,7 +63,7 @@ export function Player({book}) {
     if (way && option >= 0) setOption(Math.max(Math.min(option + way, options.length - 1), 0));
     if (action === 'confirm' && option >= 0) setList(options[option]);
     if (action === 'confirm' && option < 0) {
-      if (length - position < 1) seek(0);
+      if (duration - position < 1) seek(0);
       setPaused(!paused);
     }
   });
@@ -78,13 +77,13 @@ export function Player({book}) {
         {title !== book.title && <Dim>{book.title}</Dim>}
         <Text className={`font-literata text-light line-clamp-3 ${title.length <= 60 ? 'text-[42px]' : 'text-3xl'}`}>{title}</Text>
         <Dim>
-          {error || (chapters.length > 1 ? `${spoken(end - position)} left in the chapter    ` : '') + `${spoken(length - position)} left in the book`}
+          {error || (chapters.length > 1 ? `${spoken(end - position)} left in the chapter    ` : '') + `${spoken(duration - position)} left in the book`}
         </Dim>
         <View className="flex-1" />
-        {length > 0 && <Spines chapters={chapters} current={current} position={position} duration={length} />}
+        {duration > 0 && <Spines chapters={chapters} current={current} position={position} duration={duration} />}
         <View className="flex-row justify-between">
           <Dim>{clock(position)}</Dim>
-          <Dim>{clock(length)}</Dim>
+          <Dim>{clock(duration)}</Dim>
         </View>
         <View className="flex-row items-center gap-6">
           <View className={`w-[84px] h-[84px] rounded-full items-center justify-center ${option < 0 ? 'bg-copper' : 'bg-light/[.28]'}`}>

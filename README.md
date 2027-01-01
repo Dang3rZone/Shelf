@@ -2,7 +2,7 @@
 
 A PS5 app to read ebooks, listen to audiobooks, or do both at once with the spoken sentence highlighted.
 
-Put your books in a folder called `shelf` in `/data`, or at the top of a USB or M.2 drive: `.epub`, `.m4b`, `.m4a` and `.mp3` files. An EPUB that comes with its sound is read aloud.
+Put your books in a folder called `shelf` in `/data`, or at the top of a USB or M.2 drive: `.epub`, `.m4b`, `.m4a` and `.mp3` files. A folder of audio files is one book. An EPUB that comes with its sound is read aloud.
 
 It's at an early stage. [DESIGN.md](DESIGN.md) says where it's going, and [AGENTS.md](AGENTS.md) how to build and install it.
 

@@ -1,9 +1,10 @@
 // globalThis.__ps5ReactNative.shelf, installed by patches/book.patch. Books are read on a thread of their own:
-//   list(folder)                            asks for {files}, [name, bytes] of each file in it. Names that start
-//                                           with a dot are left out. A missing folder has no files
-//   read(path)                              asks for {title, author, seconds, sound, chapters}, sound being if it can be heard
+//   list(folder)                            asks for {files}, [name, bytes] of each file in it and in its folders.
+//                                           Names that start with a dot are left out, a missing folder has no files
+//   read(path)                              asks for {title, album, author, seconds, sound, chapters}, sound being if it can be heard
 //                                           and chapters [title, second] of each one in an audio file
-//   cover(path, width, height, backdrop)    asks for {image, width, height}, the imageName and size of its cover.
+//   cover(path, width, height, backdrop)    asks for {image, width, height}, the imageName and size of its cover,
+//                                           path being the book or a picture.
 //                                           image is "" for a book without one, which has a dark backdrop
 //   poll()                                  returns what's ready since the last call, each with its id
 //   drop(id)                                forgets a question, or frees its cover
@@ -14,6 +15,7 @@
 
 #include <climits>
 #include <condition_variable>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <map>
@@ -58,26 +60,43 @@ Reader& reader = *new Reader;
 std::string picture_name(std::uint32_t id) { return "@cover:" + std::to_string(id); }
 
 struct Folder {
-  const std::string path;
+  const std::string path, name; // the name ends in a slash, or is empty for the one that was asked for
   std::vector<File>& files;
 };
 
 void add_file(const char* name, void* user) {
   const Folder& folder = *static_cast<Folder*>(user);
+  const std::string path = folder.path + "/" + name;
   struct stat info;
-  if (*name == '.' || stat((folder.path + "/" + name).c_str(), &info) || !S_ISREG(info.st_mode)) return;
-  folder.files.push_back({name, static_cast<double>(info.st_size)});
+  if (*name == '.' || stat(path.c_str(), &info)) return;
+  if (S_ISREG(info.st_mode)) {
+    folder.files.push_back({folder.name + name, static_cast<double>(info.st_size)});
+  } else if (S_ISDIR(info.st_mode) && folder.name.empty()) {
+    Folder inside{path, std::string(name) + "/", folder.files};
+    host::read_dir(path.c_str(), add_file, &inside);
+  }
+}
+
+void read_picture(const char* path, int, shelf_book* found) {
+  struct stat info;
+  std::FILE* file = std::fopen(path, "rb");
+  if (!file) return;
+  if (!fstat(fileno(file), &info) && (found->cover = static_cast<unsigned char*>(std::malloc(info.st_size))))
+    found->cover_size = std::fread(found->cover, 1, info.st_size, file);
+  std::fclose(file);
 }
 
 void answer(Question& question) {
   if (question.kind == Question::list) {
-    Folder folder{question.path, question.files};
+    Folder folder{question.path, "", question.files};
     host::read_dir(question.path.c_str(), add_file, &folder);
     return;
   }
   const bool cover = question.kind == Question::cover;
   const char* kind = std::strrchr(question.path.c_str(), '.');
-  (kind && !strcasecmp(kind, ".epub") ? shelf_read_epub : shelf_read_audio)(question.path.c_str(), cover, &question.found);
+  const auto is = [&](const char* name) { return kind && !strcasecmp(kind, name); };
+  const auto read = is(".epub") ? shelf_read_epub : is(".jpg") || is(".jpeg") || is(".png") ? read_picture : shelf_read_audio;
+  read(question.path.c_str(), cover, &question.found);
   if (!cover) return;
   question.pixels.assign(static_cast<std::size_t>(question.width) * question.height, ROOM);
   const bool drawn = question.found.cover && shelf_draw(question.found.cover, question.found.cover_size, question.backdrop,
@@ -170,6 +189,7 @@ JSValue take_answers(JSContext* ctx, JSValueConst, int, JSValueConst*) {
       JS_SetPropertyStr(ctx, result, "files", files);
     } else {
       JS_SetPropertyStr(ctx, result, "title", JS_NewString(ctx, question.found.title));
+      JS_SetPropertyStr(ctx, result, "album", JS_NewString(ctx, question.found.album));
       JS_SetPropertyStr(ctx, result, "author", JS_NewString(ctx, question.found.author));
       JS_SetPropertyStr(ctx, result, "seconds", JS_NewFloat64(ctx, question.found.seconds));
       JS_SetPropertyStr(ctx, result, "sound", JS_NewBool(ctx, question.found.sound));
