@@ -1,7 +1,8 @@
 // globalThis.__ps5ReactNative.shelf, installed by patches/book.patch. Books are read on a thread of their own:
 //   list(folder)                            asks for {files}, [name, bytes] of each file in it. Names that start
 //                                           with a dot are left out. A missing folder has no files
-//   read(path)                              asks for {title, author, seconds, sound}, sound being if it can be heard
+//   read(path)                              asks for {title, author, seconds, sound, chapters}, sound being if it can be heard
+//                                           and chapters [title, second] of each one in an audio file
 //   cover(path, width, height, backdrop)    asks for {image, width, height}, the imageName and size of its cover.
 //                                           image is "" for a book without one, which has a dark backdrop
 //   poll()                                  returns what's ready since the last call, each with its id
@@ -136,6 +137,13 @@ JSValue read_cover(JSContext* ctx, JSValueConst, int, JSValueConst* argv) {
   return ask(ctx, argv[0], std::move(question));
 }
 
+JSValue pair(JSContext* ctx, const char* name, double number) {
+  const JSValue both = JS_NewArray(ctx);
+  JS_SetPropertyUint32(ctx, both, 0, JS_NewString(ctx, name));
+  JS_SetPropertyUint32(ctx, both, 1, JS_NewFloat64(ctx, number));
+  return both;
+}
+
 JSValue take_answers(JSContext* ctx, JSValueConst, int, JSValueConst*) {
   const JSValue answers = JS_NewArray(ctx);
   std::uint32_t count = 0;
@@ -157,18 +165,19 @@ JSValue take_answers(JSContext* ctx, JSValueConst, int, JSValueConst*) {
       question.state = Question::told;
     } else if (question.kind == Question::list) {
       const JSValue files = JS_NewArray(ctx);
-      for (std::uint32_t i = 0; i < question.files.size(); ++i) {
-        const JSValue file = JS_NewArray(ctx);
-        JS_SetPropertyUint32(ctx, file, 0, JS_NewString(ctx, question.files[i].name.c_str()));
-        JS_SetPropertyUint32(ctx, file, 1, JS_NewFloat64(ctx, question.files[i].size));
-        JS_SetPropertyUint32(ctx, files, i, file);
-      }
+      for (std::uint32_t i = 0; i < question.files.size(); ++i)
+        JS_SetPropertyUint32(ctx, files, i, pair(ctx, question.files[i].name.c_str(), question.files[i].size));
       JS_SetPropertyStr(ctx, result, "files", files);
     } else {
       JS_SetPropertyStr(ctx, result, "title", JS_NewString(ctx, question.found.title));
       JS_SetPropertyStr(ctx, result, "author", JS_NewString(ctx, question.found.author));
       JS_SetPropertyStr(ctx, result, "seconds", JS_NewFloat64(ctx, question.found.seconds));
       JS_SetPropertyStr(ctx, result, "sound", JS_NewBool(ctx, question.found.sound));
+      const JSValue chapters = JS_NewArray(ctx);
+      for (int i = 0; i < question.found.chapter_count; ++i)
+        JS_SetPropertyUint32(ctx, chapters, i, pair(ctx, question.found.chapters[i].title, question.found.chapters[i].start));
+      JS_SetPropertyStr(ctx, result, "chapters", chapters);
+      std::free(question.found.chapters);
     }
     next = question.kind == Question::cover ? std::next(next) : reader.questions.erase(next);
     JS_SetPropertyUint32(ctx, answers, count++, result);

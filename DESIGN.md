@@ -38,7 +38,7 @@ Shelf reads ebooks, plays audiobooks, or does both at once with the spoken sente
 ## Look
 The book lights the room: the selected cover, blurred and darkened, is the background of every screen. Copper is the progress and the underline of the spoken sentence.
 
-The shelf and the book's page have their look already. Around the page is still a test screen, without the dock and the cover behind.
+The shelf, the player and the book's page have their look already. Around the page is still a test screen. The dock comes with #19: until a book can be both read and listened to, it has nothing to switch.
 
 Sizes here are for 1920x1080. Tailwind classes count on a screen 1280 wide, so divide by 1.5.
 
@@ -63,7 +63,7 @@ Shelf, Listen, Read and Together, bottom centre, with a copper pill behind the a
   - The row above and the one below are ready before they slide in.
   - The room is the cover made tiny, a third as bright and big again. It waits until you stop on a book. The GPU draws it (`<Image layer>`).
   - A book without a cover is a copper one with its title.
-- **Listen (#7)**: the cover at 452x678 on the left and the chapter title at 74 px. The chapters are spines on a shelf, each as wide as it is long. Finished ones are copper, the current one is taller and fills up. With many chapters the gaps shrink before the spines do.
+- **Listen**: the cover fits in 450x678 on the left. On the right the book, the chapter at 63 px, and the time left in both. The chapters are spines on a copper shelf, each as wide as it is long. Finished ones are copper, the current one is taller and fills up. With many chapters the gaps shrink before the spines do. Play is much larger than the rest, and Down goes to a list with every chapter. A book without chapters has one spine and no list.
 - **Read (#12, #14)**: one centred page by default, with text at 52 px, about 62 characters a line. The other sizes are 44, 60 and 72. Two pages is an option, and the choice is remembered.
 - **Together (#18)**: the same page as Read, following the voice. The spoken sentence is at full strength with a 4 px copper underline, the rest at about 38 percent. One slim line shows the play state and the time.
 
@@ -71,9 +71,9 @@ Shelf, Listen, Read and Together, bottom centre, with a copper pill behind the a
 | Button | Does |
 | --- | --- |
 | L2, R2 | change mode |
-| L1, R1 | a screen of books on the shelf, change chapter in Listen, turn the page in Read |
+| L1, R1 | a screen of books on the shelf, change chapter in Listen (L1 goes to the start of this one first, after 3 seconds), turn the page in Read |
 | D-pad | move over the shelf, skip 30 seconds in Listen, turn the page in Read |
-| Down | reach speed and sleep in Listen |
+| Down | reach the chapters in Listen, and then speed (#10) and sleep (#11). Up goes back to the sound |
 | Cross | open or play, play from a sentence in Together |
 | Square | one or two pages in Read |
 | Circle | go back |

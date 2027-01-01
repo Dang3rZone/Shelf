@@ -1,40 +1,12 @@
 import {memo, useEffect, useState} from 'react';
 import {Image, motion, Text, tw, useController, View} from '@ps5-react/core';
 import {lastOpened, useCover} from './library.js';
+import {spoken} from './time.js';
 
 const COLUMNS = 8, ROWS = 3; // on screen
 const PAGE = COLUMNS * ROWS;
 const COLUMN = 150, ROW = 200; // from one cover to the next, in Tailwind's pixels
 const COVER = tw`w-[120px] h-[180px]`; // 180x270 on a screen 1920 wide
-const BACKDROP_WAIT = 250; // milliseconds on a book before the room changes
-
-function length(seconds) {
-  const minutes = Math.max(Math.round(seconds / 60), 1);
-  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
-}
-
-function Backdrop({book, fades, onShown}) {
-  const cover = useCover(book, 480, 270, true);
-  return cover && (
-    <motion.View className="absolute inset-0" initial={fades && {opacity: 0}} animate={{opacity: 1}} onAnimationComplete={onShown}>
-      <Image layer imageName={cover.image} resizeMode="stretch" className="w-screen h-screen" />
-    </motion.View>
-  );
-}
-
-// The selected cover lights the room. A new one fades in over the last.
-function Room({book}) {
-  const [books, setBooks] = useState([book]);
-
-  useEffect(() => {
-    const timer = setTimeout(() => setBooks(books => [...books.filter(other => other.path !== book.path), book]), BACKDROP_WAIT);
-    return () => clearTimeout(timer);
-  }, [book]);
-
-  return books.map((book, place) => (
-    <Backdrop key={book.path} book={book} fades={place > 0} onShown={() => setBooks(books => books.slice(books.indexOf(book)))} />
-  ));
-}
 
 function Cover({book, selected}) {
   const cover = useCover(book, COVER.width, COVER.height);
@@ -68,7 +40,7 @@ const Mark = ({children}) => (
 
 const clamp = (value, least, most) => Math.max(least, Math.min(value, most));
 
-export function Shelf({books, onOpen}) {
+export function Shelf({books, onSelect, onOpen}) {
   const rows = Math.ceil(books.length / COLUMNS);
   // Selects a book and keeps its row on screen, with `top` the first row there.
   const place = (index, top) => {
@@ -80,6 +52,8 @@ export function Shelf({books, onOpen}) {
     return place(index, Math.floor(index / COLUMNS) - 1);
   });
   const book = books[selected];
+
+  useEffect(() => onSelect(book), [book]);
 
   useController(action => {
     if (action === 'left') setPlace(place(selected - 1, top));
@@ -103,12 +77,11 @@ export function Shelf({books, onOpen}) {
 
   return (
     <>
-      <Room book={book} />
       <View className="absolute inset-x-[51px] top-[12px] h-[100px] justify-end gap-1">
         <Text className={`font-literata text-light line-clamp-2 ${book.title.length <= 40 ? 'text-[42px]' : 'text-2xl'}`}>{book.title}</Text>
         <View className="flex-row items-center gap-3">
           {!!book.author && <Text className="font-atkinson text-[19px] text-light/[.72]">{book.author}</Text>}
-          {book.seconds > 0 && <Text className="font-atkinson text-[19px] text-light/[.72]">{length(book.seconds)}</Text>}
+          {book.seconds > 0 && <Text className="font-atkinson text-[19px] text-light/[.72]">{spoken(book.seconds)}</Text>}
           {book.text && <Mark>Text</Mark>}
           {book.sound && <Mark>Audio</Mark>}
         </View>

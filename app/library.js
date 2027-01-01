@@ -22,8 +22,11 @@ const ask = id => new Promise(resolve => waiting.set(id, resolve));
 const sortable = title => title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 async function read(path) {
-  const {title, author, seconds, sound} = await ask(shelf.read(path));
-  return {path, author, seconds, sound, text: /\.epub$/i.test(path), title: title || path.replace(/^.*\/|\.\w+$/g, '')};
+  const {title, author, seconds, sound, chapters} = await ask(shelf.read(path));
+  return {
+    path, author, seconds, sound, text: /\.epub$/i.test(path), title: title || path.replace(/^.*\/|\.\w+$/g, ''),
+    chapters: chapters.map(([title, start]) => ({title, start})),
+  };
 }
 
 const known = new Map(); // the books by file and size, since a file that's still being copied grows
