@@ -16,7 +16,13 @@ Shelf reads ebooks, plays audiobooks, or does both at once with the spoken sente
 - The sounds in a folder are one book, in the order of their names with 2 before 10. It gets the title of their album, or the folder's name, and a picture in there is its cover, one called cover, folder or front first. An EPUB in a folder is a book of its own until #17. Folders inside a folder aren't read.
 - Titles, authors and covers come from the files. A book that doesn't say its title gets its file's name.
 - They're read on a thread of their own, next to the open book, because a cover takes too long for one frame. Only the covers around the selected one are kept, so 200 books take no more memory than 40.
-- The last opened book is in `/download0/last-book`.
+
+## Your place
+- `/download0/places.json` has the last opened book and the place in each one. An update of Shelf leaves it alone.
+- It's saved every 5 seconds while a book is open and when you leave it, in a new file that then takes the old one's name, so a console without power loses 5 seconds and never the file.
+- A book is known by its name in the `shelf` folder, without the drive. It keeps its place on another USB port, and copies on several drives share it.
+- Sound keeps its second. Text keeps how far it is, from 0 to 1, because its pages change with the size of the text.
+- A book is finished on its last page or with less than 10 seconds of sound left, and then starts again when you open it.
 
 ## Books
 - `native/book.c` keeps one book open. A page is a picture as big as it is on screen, so text is sharp on a 4K TV too.
@@ -60,7 +66,7 @@ Sizes here are for 1920x1080. Tailwind classes count on a screen 1280 wide, so d
 Shelf, Listen, Read and Together, bottom centre, with a copper pill behind the active one and L2 and R2 at its ends. A mode the book can't do is dimmed and skipped. It hides while reading, and any button brings it back for about 2 seconds.
 
 ## Screens
-- **Shelf**: a grid of 8 covers by 3 rows, by title, as many as a TV across the room can show. The selected one has a light frame, and its title is on top, always there: 63 px, 36 px in two lines when it's long. Then the author, how long its sound is and marks for text and audio. The last opened book starts selected. The time left and the progress come with #9.
+- **Shelf**: a grid of 8 covers by 3 rows, by title, as many as a TV across the room can show. The selected one has a light frame, and its title is on top, always there: 63 px, 36 px in two lines when it's long. Then the author, the time left (or how far you are, without sound) and marks for text and audio. A copper line on the cover shows the progress. The last opened book starts selected.
   - It was one row of big covers at first. Finding a book in it took too long.
   - Covers fit in 180x270 and none is cropped, so an audiobook's square cover is lower. They're drawn at the size they have on screen, because anything else is slow to move.
   - The row above and the one below are ready before they slide in.

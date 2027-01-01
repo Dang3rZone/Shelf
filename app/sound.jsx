@@ -3,16 +3,16 @@ import {Video} from '@ps5-react/core';
 
 /**
  * Plays files one after another, as if they were one, while `sound` is on screen. `parts` are [{path, start}], and
- * `length` is how long they are together, which a single file says by itself. Other props go to the framework's Video.
+ * `length` is how long they are together, which a single file says by itself. It starts `at` seconds. Other props go to the framework's Video.
  */
-export function useSound(parts, {length = 0, onEnd, ...props}) {
+export function useSound(parts, {length = 0, at = 0, onEnd, ...props}) {
   const audio = useRef(null);
   const [paused, setPaused] = useState(false);
   const locate = position => {
     const part = parts.findLastIndex(({start}) => start <= position);
     return {part, from: position - parts[part].start, position};
   };
-  const [{part, from, position, duration}, setPlace] = useState({...locate(0), duration: length});
+  const [{part, from, position, duration}, setPlace] = useState(() => ({...locate(at), duration: length}));
   const [error, setError] = useState('');
   const {path, start} = parts[part];
 

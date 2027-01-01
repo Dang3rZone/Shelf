@@ -1,6 +1,7 @@
 import {useEffect, useMemo, useState} from 'react';
 import {AppRegistry, BackHandler, Image, Text, tw, useController, View} from '@ps5-react/core';
-import {rememberOpened, useBooks} from './library.js';
+import {useBooks} from './library.js';
+import {openingPlace, rememberOpened, soundProgress, usePlace} from './places.js';
 import {Player} from './player.jsx';
 import {Room} from './room.jsx';
 import {EmptyShelf, Shelf} from './shelf.jsx';
@@ -19,8 +20,14 @@ const Hint = ({children}) => (
   </Text>
 );
 
-function Pages({pages}) {
-  const [{page, image}, setView] = useState(() => ({page: 0, image: book.draw(0, -1)}));
+// Text has no seconds, and its pages change with their size, so its place is how far it is.
+function Pages({file, pages, progress}) {
+  const last = Math.max(pages - 1, 1);
+  const [{page, image}, setView] = useState(() => {
+    const page = Math.round(progress * last);
+    return {page, image: book.draw(page, -1)};
+  });
+  usePlace(file, {progress: page / last});
 
   useController(action => {
     const next = page + (action === 'right' || action === 'r1') - (action === 'left' || action === 'l1');
@@ -36,9 +43,12 @@ function Pages({pages}) {
 }
 
 // The page follows the voice.
-function Together({source, number, onEnd}) {
-  const {position, duration, paused, error, seek, setPaused, sound} = useSound([{path: source, start: 0}], {onEnd, progressUpdateInterval: 100});
+function Together({file, pages, source, number, last, at, onEnd}) {
+  const {position, duration, paused, error, seek, setPaused, sound} = useSound([{path: source, start: 0}], {
+    at, onEnd, progressUpdateInterval: 100,
+  });
   const [sentence, page] = book.follow(number, position);
+  usePlace(file, {progress: last && soundProgress(position, duration) === 1 ? 1 : page / pages, number, at: position});
   const image = useMemo(() => book.draw(page, sentence), [page, sentence]);
 
   useController(action => {
@@ -56,23 +66,27 @@ function Together({source, number, onEnd}) {
   );
 }
 
-function Reader({path}) {
+function Reader({file}) {
   const [view, setView] = useState(() => {
     try {
-      const {pages, sounds} = book.open(path, PAGE.width, PAGE.height, EM);
-      return {pages, sounds, number: 0, source: sounds && book.sound(0)};
+      const {pages, sounds} = book.open(file.path, PAGE.width, PAGE.height, EM);
+      const {progress, number = 0, at} = openingPlace(file);
+      return {pages, sounds, progress, number, at, source: sounds && book.sound(number)};
     } catch (failure) {
       return {error: failure.message};
     }
   });
-  const {pages, sounds, number, source, error} = view;
+  const {pages, sounds, progress, number, at, source, error} = view;
 
   const playNext = () => {
-    if (number + 1 < sounds) setView({...view, number: number + 1, source: book.sound(number + 1)});
+    if (number + 1 < sounds) setView({...view, number: number + 1, at: 0, source: book.sound(number + 1)});
   };
 
   if (error) return <Text className="font-literata text-2xl text-light">{error}</Text>;
-  return source ? <Together key={number} source={source} number={number} onEnd={playNext} /> : <Pages pages={pages} />;
+  return source ? (
+    <Together key={number} file={file} pages={pages} source={source} number={number} last={number === sounds - 1} at={at}
+      onEnd={playNext} />
+  ) : <Pages file={file} pages={pages} progress={progress} />;
 }
 
 function App() {
@@ -96,7 +110,7 @@ function App() {
   };
 
   let screen = <Text className="font-atkinson text-2xl text-light">Looking for your books</Text>;
-  if (opened) screen = opened.text ? <Reader path={opened.path} /> : <Player book={opened} />;
+  if (opened) screen = opened.text ? <Reader file={opened} /> : <Player book={opened} />;
   else if (books) screen = books.length ? <Shelf books={books} onSelect={setSelected} onOpen={open} /> : <EmptyShelf />;
 
   return (

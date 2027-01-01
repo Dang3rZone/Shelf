@@ -35,11 +35,12 @@ case "${1:-}" in
     # page on and back. The m4b: on and back by chapter, and to the last one from the list. The mp3, which has none: skip
     # on, back and on, and pause for a second. The folder: to its second file, back to the first, and on until the third.
     # Over the shelf by page, by row and by book. Circle has to go back to the shelf each time and then close the app
-    # before the script reaches quit. The last start has to find the last opened book.
+    # before the script reaches quit. Started again, it has to find the last opened book and the place in three of them,
+    # and the m4b starts over once it's finished. The last start ends like a console without power.
     together=confirm,wait:3000,shot:start,right,wait:500,shot:ahead,wait:3500,shot:turned,left,wait:500,shot:behind
     for _ in 1 2 3 4 5; do together+=,right,wait:200; done
     together+=,wait:3500,shot:next,right,wait:500,back
-    read=confirm,wait:3000,shot:first,right,wait:500,shot:second,l1,wait:500,shot:back,back
+    read=confirm,wait:3000,shot:first,right,wait:500,shot:second,l1,wait:500,shot:back,right,wait:300,back
     m4b=confirm,wait:3000,shot:chapter1,r1,wait:2000,r1,wait:2000,shot:chapter3,l1,wait:2000,down,confirm,wait:300,down,confirm,wait:2000,back
     mp3=confirm,wait:3000,right,wait:3000,left,wait:1000,right,confirm,wait:1000,confirm,wait:7000,back
     folder=confirm,wait:3000,r1,wait:2000,left,wait:2000,r1,wait:12000,back
@@ -50,19 +51,22 @@ case "${1:-}" in
     preview() {
       local log
       log=$(CC=clang CXX=clang++ SDL_AUDIODRIVER=disk SDL_DISKAUDIOFILE="$framework/.build/$1.pcm" \
-        PS5_REACT_INPUT_SCRIPT=wait:4000,$2,back,wait:3000,quit run preview | tee /dev/stderr)
-      [[ $log == *"script: back"* && $log != *"script: quit"* ]] || { echo "FAIL: Circle didn't close Shelf"; exit 1; }
+        PS5_REACT_INPUT_SCRIPT=wait:4000,$2,wait:3000,quit run preview | tee /dev/stderr)
+      [[ $log == *"script: $3"* && ( $3 == quit || $log != *"script: quit"* ) ]] || { echo "FAIL: $1 didn't end with $3"; exit 1; }
     }
     mkdir -p "$sandbox/temp0"
     shown() { until [[ -s $sandbox/temp0/$1.bmp ]]; do sleep 0.5; done; }
     trap 'kill $(jobs -p) 2>/dev/null || true' EXIT # or a failed start leaves it waiting
     { shown empty; python3 test/library.py "$sandbox/data/shelf"; shown added; rm "$sandbox/data/shelf/tree.EPUB"; } &
-    preview empty shot:empty,wait:9000,shot:added,wait:6000,shot:deleted
+    preview empty shot:empty,wait:9000,shot:added,wait:6000,shot:deleted,back back
     rm -r "$sandbox/data/shelf"
     python3 test/library.py "$sandbox/data/shelf"
-    preview test "shot:arbol,right*5,$together,wait:2000,shot:returned,left,$read,left*2,$m4b,wait:1000,right,$mp3,$along,confirm,wait:500,back"
-    preview again shot:again
-    python3 test/tones.py "$framework/.build/test.pcm"
+    preview test "shot:arbol,right*5,$together,wait:2000,shot:returned,left,$read,left*2,$m4b,wait:1000,right,$mp3,$along,confirm,wait:500,back,back" back
+    preview again "shot:again,l1*8,right*3,wait:2000,shot:places,confirm,wait:3000,back,right*2,confirm,wait:3000,back,left*3,confirm,wait:3000,right,wait:1000,back,confirm,wait:3000,back,back" back
+    cp "$sandbox/download0/places.json" "$framework/.build/places.json"
+    preview cut right,confirm,wait:8000 quit
+    python3 test/places.py "$framework/.build/places.json" "$sandbox/download0/places.json"
+    python3 test/tones.py "$framework"/.build/{test,again}.pcm
     clang -Wall -Wextra -Werror -I "$framework"/.deps/mupdf/include -I "$framework"/.deps/mupdf/source/html test/book.c \
       "$framework"/.deps/mupdf/build/linux/libmupdf{,-third}.a -lm -o "$framework/.build/book"
     "$framework/.build/book" test/quijote.epub app/assets > "$framework/.build/book.txt"

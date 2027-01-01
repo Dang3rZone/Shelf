@@ -1,11 +1,9 @@
 // Finds the books and asks native/shelf_api.cpp about them.
 import {useEffect, useState} from 'react';
-import {FileSystem} from '@ps5-react/core';
 
 const {shelf} = globalThis.__ps5ReactNative;
 
 const DRIVES = ['/data', '/mnt/ext0', '/mnt/ext1', ...Array.from({length: 8}, (_, number) => `/mnt/usb${number}`)];
-const LAST = '/download0/last-book';
 const LOOK_EVERY = 3000; // milliseconds
 
 const waiting = new Map(); // what to call with the answer to each question
@@ -103,9 +101,6 @@ export function useBooks(looking) {
   }, [looking]);
   return books;
 }
-
-export const lastOpened = () => FileSystem.exists(LAST) ? FileSystem.readFile(LAST) : '';
-export const rememberOpened = book => FileSystem.writeFile(LAST, book.path);
 
 /** The cover as {image, width, height}, as big as it fits, or null until it's drawn. image is '' without a cover. */
 export function useCover(book, width, height, backdrop = false) {

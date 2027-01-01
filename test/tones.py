@@ -16,13 +16,16 @@ def tone(samples):
     return round(crossings / 2 / 0.02 / 220) * 220
 
 
-left = array("h", open(sys.argv[1], "rb").read())[::2]
-runs = [(hz, len(list(run)) * 0.02) for hz, run in groupby(tone(left[i:i + WINDOW]) for i in range(0, len(left), WINDOW))]
+def tones(path):
+    """(Hz, seconds) for each tone or silence."""
+    left = array("h", open(path, "rb").read())[::2]
+    return [(hz, len(list(run)) * 0.02) for hz, run in groupby(tone(left[i:i + WINDOW]) for i in range(0, len(left), WINDOW))]
+
 
 clock = 0  # seconds, stopped by a pause. The mp3 is silent for a moment after a skip, which does count.
 silences = 0  # the pause, and the shelf before, between and after the two files and the folder
 heard = []  # (Hz, when it started)
-for hz, seconds in runs:
+for hz, seconds in tones(sys.argv[1]):
     if heard and hz == 0 and seconds > 0.8:
         silences += 1
         continue
@@ -39,3 +42,7 @@ late = heard[-1 - len(FOLDER)][1] - heard[-len(MP3) - len(FOLDER)][1] - 10
 # Each of the three skips takes a moment to load.
 assert abs(late) < 1, f"880 Hz started {late:+.2f} s off"
 assert silences == 5, "pause didn't stop the sound"
+
+resumed = [hz for hz, _ in groupby(hz for hz, seconds in tones(sys.argv[2]) if hz and seconds >= 0.5)]
+# The mp3 from 0:44, the book from its second sound, the m4b from 0:42 and, once it was finished, from its start.
+assert resumed == [880, 660, 880, 440], f"started again: {resumed}"

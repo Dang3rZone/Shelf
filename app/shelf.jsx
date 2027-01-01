@@ -1,6 +1,7 @@
 import {memo, useEffect, useState} from 'react';
 import {Image, motion, Text, tw, useController, View} from '@ps5-react/core';
-import {lastOpened, useCover} from './library.js';
+import {useCover} from './library.js';
+import {lastOpened, placeOf} from './places.js';
 import {spoken} from './time.js';
 
 const COLUMNS = 8, ROWS = 3; // on screen
@@ -10,6 +11,7 @@ const COVER = tw`w-[120px] h-[180px]`; // 180x270 on a screen 1920 wide
 
 function Cover({book, selected}) {
   const cover = useCover(book, COVER.width, COVER.height);
+  const {progress} = placeOf(book);
 
   return (
     <View className={selected ? 'p-[4px] bg-light' : 'p-[4px]'}>
@@ -17,6 +19,11 @@ function Cover({book, selected}) {
         : <View className={cover ? 'items-center justify-center p-2 bg-copper' : 'bg-light/[.08]'} style={COVER}>
             {cover && <Text className="font-literata text-[19px] text-ink text-center line-clamp-5">{book.title}</Text>}
           </View>}
+      {progress > 0 && (
+        <View className="absolute inset-x-[4px] bottom-[4px] h-[4px] bg-room">
+          <View className="h-full bg-copper" style={{width: `${progress * 100}%`}} />
+        </View>
+      )}
     </View>
   );
 }
@@ -31,6 +38,13 @@ const Row = memo(({books, row, place, selected}) => (
     ))}
   </motion.View>
 ));
+
+// How much is left, or how long the whole book is.
+function size({seconds}, progress) {
+  if (progress === 1) return 'Finished';
+  if (seconds) return progress ? `${spoken(seconds * (1 - progress))} left` : spoken(seconds);
+  return progress ? `${Math.round(progress * 100)}%` : '';
+}
 
 const Mark = ({children}) => (
   <View className="px-3 rounded-full border border-copper">
@@ -51,7 +65,7 @@ export function Shelf({books, onSelect, onOpen}) {
     const last = lastOpened(), index = books.findIndex(book => book.path === last);
     return place(index, Math.floor(index / COLUMNS) - 1);
   });
-  const book = books[selected];
+  const book = books[selected], left = size(book, placeOf(book).progress);
 
   useEffect(() => onSelect(book), [book]);
 
@@ -81,7 +95,7 @@ export function Shelf({books, onSelect, onOpen}) {
         <Text className={`font-literata text-light line-clamp-2 ${book.title.length <= 40 ? 'text-[42px]' : 'text-2xl'}`}>{book.title}</Text>
         <View className="flex-row items-center gap-3">
           {!!book.author && <Text className="font-atkinson text-[19px] text-light/[.72]">{book.author}</Text>}
-          {book.seconds > 0 && <Text className="font-atkinson text-[19px] text-light/[.72]">{spoken(book.seconds)}</Text>}
+          {!!left && <Text className="font-atkinson text-[19px] text-light/[.72]">{left}</Text>}
           {book.text && <Mark>Text</Mark>}
           {book.sound && <Mark>Audio</Mark>}
         </View>

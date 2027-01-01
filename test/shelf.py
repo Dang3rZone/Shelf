@@ -38,7 +38,7 @@ def check(name, selected, top, gone=0):
         number, left, foot = top * 8 + place + gone, 82 + place % 8 * 225, 455 + place // 8 * 300
         if number >= BOOKS: continue
         if number >= FIRST_COLOURED:
-            for x, y in ((left + 2, foot - 2), (left + 177, foot - 266)):
+            for x, y in ((left + 2, foot - 8), (left + 177, foot - 266)):
                 assert pixel(x, y) == colour(number), f"{name}: {pixel(x, y)} at {x}, {y}, not book {number}"
         framed = pixel(left - 4, foot - 20) == LIGHT
         assert framed == (number == selected), f"{name}: the frame is {'' if framed else 'not '}on book {number}"
@@ -66,4 +66,7 @@ check("back-a-row", 30, 3)
 check("end", BOOKS - 1, 22)
 check("page-up", BOOKS - 25, 19)
 check("again", BOOKS - 24, 21)
+places = screen("places")  # Clock two, with three quarters of it heard, and Broken, never opened
+assert (places(770, 452), places(930, 452)) == (COPPER, DARK), "the progress isn't on the cover"
+assert places(320, 452) == COPPER and places(480, 452) == COPPER, "a book that wasn't opened has progress"
 print(f"shelf: {BOOKS} books")

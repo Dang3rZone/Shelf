@@ -2,6 +2,7 @@ import {useState} from 'react';
 import {Image, Path, Svg, Text, tw, useController, View} from '@ps5-react/core';
 import {Choices} from './choices.jsx';
 import {useCover} from './library.js';
+import {openingPlace, soundProgress, usePlace} from './places.js';
 import {useSound} from './sound.jsx';
 import {clock, spoken} from './time.js';
 
@@ -37,7 +38,10 @@ const Dim = ({children}) => <Text className="font-atkinson text-[22px] text-ligh
 
 export function Player({book}) {
   const cover = useCover(book, COVER.width, COVER.height);
-  const {position, duration, paused, error, seek, setPaused, sound} = useSound(book.parts, {length: book.seconds, onEnd: () => setPaused(true)});
+  const {position, duration, paused, error, seek, setPaused, sound} = useSound(book.parts, {
+    length: book.seconds, at: openingPlace(book).at, onEnd: () => setPaused(true),
+  });
+  usePlace(book, {progress: soundProgress(position, duration), at: position});
   const [option, setOption] = useState(-1); // the one the D-pad is on, or -1 for the sound
   const [list, setList] = useState(null);
 
