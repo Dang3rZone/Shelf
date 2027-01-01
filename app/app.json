@@ -4,5 +4,7 @@
   "name": "Shelf",
   "version": "01.000.000",
   "resolution": "auto",
-  "timeoutSeconds": 0
+  "timeoutSeconds": 0,
+  "video": true,
+  "resources": ["audio"]
 }

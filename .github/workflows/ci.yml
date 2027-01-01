@@ -26,8 +26,6 @@ jobs:
           path: .ps5-react/.deps
           key: deps-${{ hashFiles('shelf.sh') }}
       - run: xvfb-run -a -s "-screen 0 1920x1080x24" ./shelf.sh test
-        env:
-          SDL_AUDIODRIVER: dummy
       - run: ./shelf.sh build
       - uses: actions/upload-artifact@v6
         with:
