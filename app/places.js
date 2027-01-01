@@ -35,8 +35,8 @@ export function rememberOpened(book) {
 /** The place as {progress, ...}, from 0 to 1 and what its screen kept with it. */
 export const placeOf = book => places.books[keyOf(book)] ?? {progress: 0};
 
-/** The place to open a book at: a finished one starts again. */
-export const openingPlace = book => placeOf(book).progress < 1 ? placeOf(book) : {progress: 0};
+/** The place to open a book at: a finished one starts again, at the speed it had. */
+export const openingPlace = book => placeOf(book).progress < 1 ? placeOf(book) : {progress: 0, speed: placeOf(book).speed};
 
 export const soundProgress = (position, duration) => !duration ? 0 : duration - position < NEARLY ? 1 : position / duration;
 

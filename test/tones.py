@@ -43,6 +43,10 @@ late = heard[-1 - len(FOLDER)][1] - heard[-len(MP3) - len(FOLDER)][1] - 10
 assert abs(late) < 1, f"880 Hz started {late:+.2f} s off"
 assert silences == 5, "pause didn't stop the sound"
 
-resumed = [hz for hz, _ in groupby(hz for hz, seconds in tones(sys.argv[2]) if hz and seconds >= 0.5)]
-# The mp3 from 0:44, the book from its second sound, the m4b from 0:42 and, once it was finished, from its start.
-assert resumed == [880, 660, 880, 440], f"started again: {resumed}"
+played = tones(sys.argv[2])
+resumed = [hz for hz, _ in groupby(hz for hz, seconds in played if hz and seconds >= 0.5)]
+# The mp3 from 0:44, the book from its second sound, the m4b from 0:42 and, once it was finished, from its start, soon at twice
+# the speed, which changes how long its first tone is and not how high.
+assert resumed == [880, 660, 880, 440, 660], f"started again: {resumed}"
+first = sum(seconds for hz, seconds in played if hz == 440)
+assert 4.5 < first < 7, f"10 seconds took {first:.1f} s, with a second or two before the change"

@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import {Image, Path, Svg, Text, tw, useController, View} from '@ps5-react/core';
 import {useCover} from './library.js';
-import {Choices} from './panel.jsx';
+import {Choices, speedList} from './panel.jsx';
 import {openingPlace, soundProgress, usePlace} from './places.js';
 import {useSound} from './sound.jsx';
 import {clock, spoken} from './time.js';
@@ -38,10 +38,11 @@ const Dim = ({children}) => <Text className="font-atkinson text-[22px] text-ligh
 
 export function Player({book}) {
   const cover = useCover(book, COVER.width, COVER.height);
+  const [speed, setSpeed] = useState(openingPlace(book).speed ?? 1);
   const {position, duration, paused, error, seek, setPaused, sound} = useSound(book.parts, {
-    length: book.seconds, at: openingPlace(book).at, onEnd: () => setPaused(true),
+    length: book.seconds, at: openingPlace(book).at, rate: speed, onEnd: () => setPaused(true),
   });
-  usePlace(book, {progress: soundProgress(position, duration), at: position});
+  usePlace(book, {progress: soundProgress(position, duration), at: position, speed});
   const [option, setOption] = useState(-1); // the one the D-pad is on, or -1 for the sound
   const [list, setList] = useState(null);
 
@@ -54,13 +55,13 @@ export function Player({book}) {
   const options = [chapters.length > 1 && {
     name: 'Chapters', chosen: current, pick: index => seek(chapters[index].start),
     choices: chapters.map(({title, start, end}) => ({label: title, detail: clock(end - start)})),
-  }].filter(Boolean);
+  }, speedList(speed, setSpeed)].filter(Boolean);
 
   useController(action => {
     if (list) return;
     if (action === 'l1') seek(position - start > BACK_TO_START ? start : chapters[Math.max(current - 1, 0)].start);
     if (action === 'r1' && chapters[current + 1]) seek(chapters[current + 1].start);
-    if (action === 'down' && options.length) setOption(Math.max(option, 0));
+    if (action === 'down') setOption(Math.max(option, 0));
     if (action === 'up') setOption(-1);
     const way = (action === 'right') - (action === 'left');
     if (way && option < 0) seek(position + way * SKIP);
@@ -95,19 +96,15 @@ export function Player({book}) {
               <Path d={paused ? 'M7 4 L20 12 L7 20 Z' : 'M6 4 H10 V20 H6 Z M14 4 H18 V20 H14 Z'} fill={option < 0 ? '#141210' : '#F2F0EB'} />
             </Svg>
           </View>
-          {options.map(({name}, index) => (
+          {options.map(({name, value}, index) => (
             <View key={name} className={`h-[52px] px-6 rounded-full justify-center ${index === option ? 'bg-copper' : 'bg-light/[.28]'}`}>
-              <Text className={`font-atkinson text-[22px] ${index === option ? 'text-ink' : 'text-light'}`}>{name}</Text>
+              <Text className={`font-atkinson text-[22px] ${index === option ? 'text-ink' : 'text-light'}`}>{value ? `${name} ${value}` : name}</Text>
             </View>
           ))}
         </View>
       </View>
       {sound}
-      {list && <Choices title={list.name} choices={list.choices} chosen={list.chosen} onClose={() => setList(null)}
-        onPick={index => {
-          list.pick(index);
-          setList(null);
-        }} />}
+      {list && <Choices list={list} onClose={() => setList(null)} />}
     </>
   );
 }

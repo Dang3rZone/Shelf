@@ -21,8 +21,16 @@ export function Panel({title, onClose, children}) {
   );
 }
 
-/** A list to pick from, as [{label, detail}]. */
-export function Choices({title, choices, chosen, onPick, onClose}) {
+const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2];
+
+/** The speeds of a book's sound, as a list for Choices. */
+export const speedList = (speed, pick) => ({
+  name: 'Speed', value: `${speed}x`, chosen: SPEEDS.indexOf(speed), pick: index => pick(SPEEDS[index]),
+  choices: SPEEDS.map(speed => ({label: `${speed}x`})),
+});
+
+/** Picks one of a list, {name, choices: [{label, detail}], chosen, pick}, and closes. */
+export function Choices({list: {name, choices, chosen, pick}, onClose}) {
   const [selected, setSelected] = useState(chosen);
   const last = choices.length - 1;
   const top = Math.max(Math.min(selected - Math.floor(ROWS / 2), last - ROWS + 1), 0);
@@ -30,11 +38,14 @@ export function Choices({title, choices, chosen, onPick, onClose}) {
   useController(action => {
     const moves = {up: -1, down: 1, l1: -ROWS, r1: ROWS};
     if (moves[action]) setSelected(Math.max(Math.min(selected + moves[action], last), 0));
-    if (action === 'confirm') onPick(selected);
+    if (action === 'confirm') {
+      pick(selected);
+      onClose();
+    }
   });
 
   return (
-    <Panel title={title} onClose={onClose}>
+    <Panel title={name} onClose={onClose}>
       {choices.slice(top, top + ROWS).map(({label, detail}, place) => (
         <View key={top + place} className={`flex-row items-center h-[52px] px-4 gap-4 ${top + place === selected ? 'bg-light' : ''}`}>
           <Text className={`flex-1 font-atkinson text-[22px] truncate ${top + place === selected ? 'text-ink' : top + place === chosen ? 'text-copper' : 'text-light'}`}>

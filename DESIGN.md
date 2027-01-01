@@ -33,6 +33,7 @@ Shelf reads ebooks, plays audiobooks, or does both at once with the spoken sente
 ## Audio
 - The framework's `<Video>` plays the audio in an element of one pixel. Its position comes from what the sound output has played, so it's what you hear right now.
 - `patches/audio-with-cover.patch`: a cover inside an audio file counted as a video, and the player waited for its next picture after every skip, so the sound never came back.
+- `patches/playback-speed.patch`: a `rate` from 0.5 to 2 for the framework's `<Video>`, through FFmpeg's `atempo`, which keeps the pitch of the voice. Its clock counts in seconds of the file, so the position and the highlight stay right. Shelf offers 0.75 to 2, and each book remembers its own.
 - An mp3 can be silent for a moment after a skip, up to about 0.13 seconds at 32 kbps. The position stays right.
 
 - A book of several files plays them one after another. Each is a chapter, unless it has chapters of its own. Its length is the sum of what each file says, so an mp3 that gets its own length wrong moves the ones after it.
@@ -72,7 +73,7 @@ Shelf, Listen, Read and Together, bottom centre, with a copper pill behind the a
   - The row above and the one below are ready before they slide in.
   - The room is the cover made tiny, a third as bright and big again. It waits until you stop on a book. The GPU draws it (`<Image layer>`).
   - A book without a cover is a copper one with its title.
-- **Listen**: the cover fits in 450x678 on the left. On the right the book, the chapter at 63 px, and the time left in both. The chapters are spines on a copper shelf, each as wide as it is long. Finished ones are copper, the current one is taller and fills up. With many chapters the gaps shrink before the spines do. Play is much larger than the rest, and Down goes to a list with every chapter. A book without chapters has one spine and no list.
+- **Listen**: the cover fits in 450x678 on the left. On the right the book, the chapter at 63 px, and the time left in both. The chapters are spines on a copper shelf, each as wide as it is long. Finished ones are copper, the current one is taller and fills up. With many chapters the gaps shrink before the spines do. Play is much larger than the rest, and Down goes to the chapters and the speed, each a list over the right side. A book without chapters has one spine and no list of them. The times are those of the book, whatever its speed.
 - **Read (#12, #14)**: one centred page by default, with text at 52 px, about 62 characters a line. The other sizes are 44, 60 and 72. Two pages is an option, and the choice is remembered.
 - **Together (#18)**: the same page as Read, following the voice. The spoken sentence is at full strength with a 4 px copper underline, the rest at about 38 percent. One slim line shows the play state and the time.
 
@@ -84,7 +85,7 @@ Shelf, Listen, Read and Together, bottom centre, with a copper pill behind the a
 | L2, R2 | change mode |
 | L1, R1 | a screen of books on the shelf, change chapter in Listen (L1 goes to the start of this one first, after 3 seconds), turn the page in Read |
 | D-pad | move over the shelf, skip 30 seconds in Listen, turn the page in Read |
-| Down | reach the chapters in Listen, and then speed (#10) and sleep (#11). Up goes back to the sound |
+| Down | reach the chapters and the speed in Listen, and then sleep (#11), where Up goes back to the sound. The speed in Together |
 | Options | about Shelf, on the shelf |
 | Cross | open or play, play from a sentence in Together |
 | Square | one or two pages in Read |

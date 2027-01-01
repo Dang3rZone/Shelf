@@ -2,6 +2,7 @@ import {useEffect, useMemo, useState} from 'react';
 import {AppRegistry, BackHandler, Image, Text, tw, useController, View} from '@ps5-react/core';
 import {useBooks} from './library.js';
 import {openingPlace, rememberOpened, soundProgress, usePlace} from './places.js';
+import {Choices, speedList} from './panel.jsx';
 import {Player} from './player.jsx';
 import {Room} from './room.jsx';
 import {EmptyShelf, Shelf} from './shelf.jsx';
@@ -43,16 +44,19 @@ function Pages({file, pages, progress}) {
 }
 
 // The page follows the voice.
-function Together({file, pages, source, number, last, at, onEnd}) {
+function Together({file, pages, source, number, last, at, speed, setSpeed, onEnd}) {
   const {position, duration, paused, error, seek, setPaused, sound} = useSound([{path: source, start: 0}], {
-    at, onEnd, progressUpdateInterval: 100,
+    at, onEnd, rate: speed, progressUpdateInterval: 100,
   });
   const [sentence, page] = book.follow(number, position);
-  usePlace(file, {progress: last && soundProgress(position, duration) === 1 ? 1 : page / pages, number, at: position});
+  usePlace(file, {progress: last && soundProgress(position, duration) === 1 ? 1 : page / pages, number, at: position, speed});
+  const [choosing, setChoosing] = useState(false);
   const image = useMemo(() => book.draw(page, sentence), [page, sentence]);
 
   useController(action => {
+    if (choosing) return;
     if (action === 'confirm') setPaused(!paused);
+    if (action === 'down') setChoosing(true);
     if (action === 'left') seek(position - SKIP);
     if (action === 'right') seek(position + SKIP);
   });
@@ -61,7 +65,8 @@ function Together({file, pages, source, number, last, at, onEnd}) {
     <>
       {sound}
       <Image imageName={image} style={PAGE} />
-      <Hint>{`${error || (paused ? 'Paused' : 'Playing')} ${clock(position)} / ${clock(duration)}    Cross: pause    Left, right: ${SKIP} seconds`}</Hint>
+      <Hint>{`${error || (paused ? 'Paused' : 'Playing')} ${clock(position)} / ${clock(duration)}    Cross: pause    Left, right: ${SKIP} seconds    Down: speed`}</Hint>
+      {choosing && <Choices list={speedList(speed, setSpeed)} onClose={() => setChoosing(false)} />}
     </>
   );
 }
@@ -77,6 +82,7 @@ function Reader({file}) {
     }
   });
   const {pages, sounds, progress, number, at, source, error} = view;
+  const [speed, setSpeed] = useState(openingPlace(file).speed ?? 1);
 
   const playNext = () => {
     if (number + 1 < sounds) setView({...view, number: number + 1, at: 0, source: book.sound(number + 1)});
@@ -85,7 +91,7 @@ function Reader({file}) {
   if (error) return <Text className="font-literata text-2xl text-light">{error}</Text>;
   return source ? (
     <Together key={number} file={file} pages={pages} source={source} number={number} last={number === sounds - 1} at={at}
-      onEnd={playNext} />
+      speed={speed} setSpeed={setSpeed} onEnd={playNext} />
   ) : <Pages file={file} pages={pages} progress={progress} />;
 }
 
