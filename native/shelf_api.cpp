@@ -1,10 +1,12 @@
 // globalThis.__ps5ReactNative.shelf, installed by patches/book.patch. Books are read on a thread of their own:
+//   list(folder)                            asks for {files}, [name, bytes] of each file in it. Names that start
+//                                           with a dot are left out. A missing folder has no files
 //   read(path)                              asks for {title, author, seconds, sound}, sound being if it can be heard
 //   cover(path, width, height, backdrop)    asks for {image, width, height}, the imageName and size of its cover.
 //                                           image is "" for a book without one, which has a dark backdrop
 //   poll()                                  returns what's ready since the last call, each with its id
 //   drop(id)                                forgets a question, or frees its cover
-// read and cover return the id.
+// list, read and cover return the id.
 #include "host_api.hpp"
 #include "shelf.h"
 #include "worker_thread.hpp"
@@ -16,6 +18,7 @@
 #include <map>
 #include <mutex>
 #include <strings.h>
+#include <sys/stat.h>
 #include <vector>
 
 extern "C" {
@@ -23,11 +26,17 @@ extern "C" {
 }
 
 namespace {
+struct File {
+  std::string name;
+  double size;
+};
+
 struct Question {
+  enum { list, read, cover } kind = list;
   enum { waiting, reading, ready, told } state = waiting;
   std::string path;
-  int width = 0, height = 0; // 0 without a cover
-  int backdrop = 0;
+  int width = 0, height = 0, backdrop = 0;
+  std::vector<File> files;
   shelf_book found{};
   std::vector<std::uint32_t> pixels;
 };
@@ -47,9 +56,28 @@ Reader& reader = *new Reader;
 
 std::string picture_name(std::uint32_t id) { return "@cover:" + std::to_string(id); }
 
+struct Folder {
+  const std::string path;
+  std::vector<File>& files;
+};
+
+void add_file(const char* name, void* user) {
+  const Folder& folder = *static_cast<Folder*>(user);
+  struct stat info;
+  if (*name == '.' || stat((folder.path + "/" + name).c_str(), &info) || !S_ISREG(info.st_mode)) return;
+  folder.files.push_back({name, static_cast<double>(info.st_size)});
+}
+
 void answer(Question& question) {
+  if (question.kind == Question::list) {
+    Folder folder{question.path, question.files};
+    host::read_dir(question.path.c_str(), add_file, &folder);
+    return;
+  }
+  const bool cover = question.kind == Question::cover;
   const char* kind = std::strrchr(question.path.c_str(), '.');
-  (kind && !strcasecmp(kind, ".epub") ? shelf_read_epub : shelf_read_audio)(question.path.c_str(), question.width, &question.found);
+  (kind && !strcasecmp(kind, ".epub") ? shelf_read_epub : shelf_read_audio)(question.path.c_str(), cover, &question.found);
+  if (!cover) return;
   question.pixels.assign(static_cast<std::size_t>(question.width) * question.height, ROOM);
   const bool drawn = question.found.cover && shelf_draw(question.found.cover, question.found.cover_size, question.backdrop,
                                                         &question.width, &question.height, question.pixels.data());
@@ -92,10 +120,17 @@ JSValue ask(JSContext* ctx, JSValueConst path, Question question) {
   return JS_NewUint32(ctx, reader.last);
 }
 
-JSValue read_book(JSContext* ctx, JSValueConst, int, JSValueConst* argv) { return ask(ctx, argv[0], {}); }
+JSValue list_files(JSContext* ctx, JSValueConst, int, JSValueConst* argv) { return ask(ctx, argv[0], {}); }
+
+JSValue read_book(JSContext* ctx, JSValueConst, int, JSValueConst* argv) {
+  Question question;
+  question.kind = Question::read;
+  return ask(ctx, argv[0], std::move(question));
+}
 
 JSValue read_cover(JSContext* ctx, JSValueConst, int, JSValueConst* argv) {
   Question question;
+  question.kind = Question::cover;
   if (JS_ToInt32(ctx, &question.width, argv[1]) || JS_ToInt32(ctx, &question.height, argv[2])) return JS_EXCEPTION;
   question.backdrop = JS_ToBool(ctx, argv[3]);
   return ask(ctx, argv[0], std::move(question));
@@ -113,21 +148,29 @@ JSValue take_answers(JSContext* ctx, JSValueConst, int, JSValueConst*) {
     }
     const JSValue result = JS_NewObject(ctx);
     JS_SetPropertyStr(ctx, result, "id", JS_NewUint32(ctx, id));
-    if (question.width) {
+    if (question.kind == Question::cover) {
       const bool drawn = !question.pixels.empty() && er_image_load_argb(picture_name(id).c_str(), question.pixels.data(),
                                                                         question.width, question.height, true);
       JS_SetPropertyStr(ctx, result, "image", JS_NewString(ctx, drawn ? picture_name(id).c_str() : ""));
       JS_SetPropertyStr(ctx, result, "width", JS_NewInt32(ctx, question.width));
       JS_SetPropertyStr(ctx, result, "height", JS_NewInt32(ctx, question.height));
       question.state = Question::told;
-      ++next;
+    } else if (question.kind == Question::list) {
+      const JSValue files = JS_NewArray(ctx);
+      for (std::uint32_t i = 0; i < question.files.size(); ++i) {
+        const JSValue file = JS_NewArray(ctx);
+        JS_SetPropertyUint32(ctx, file, 0, JS_NewString(ctx, question.files[i].name.c_str()));
+        JS_SetPropertyUint32(ctx, file, 1, JS_NewFloat64(ctx, question.files[i].size));
+        JS_SetPropertyUint32(ctx, files, i, file);
+      }
+      JS_SetPropertyStr(ctx, result, "files", files);
     } else {
       JS_SetPropertyStr(ctx, result, "title", JS_NewString(ctx, question.found.title));
       JS_SetPropertyStr(ctx, result, "author", JS_NewString(ctx, question.found.author));
       JS_SetPropertyStr(ctx, result, "seconds", JS_NewFloat64(ctx, question.found.seconds));
       JS_SetPropertyStr(ctx, result, "sound", JS_NewBool(ctx, question.found.sound));
-      next = reader.questions.erase(next);
     }
+    next = question.kind == Question::cover ? std::next(next) : reader.questions.erase(next);
     JS_SetPropertyUint32(ctx, answers, count++, result);
   }
   return answers;
@@ -145,6 +188,7 @@ JSValue drop_question(JSContext* ctx, JSValueConst, int, JSValueConst* argv) {
 
 JSValue shelf_api(JSContext* ctx) {
   const JSValue api = JS_NewObject(ctx);
+  JS_SetPropertyStr(ctx, api, "list", JS_NewCFunction(ctx, list_files, "list", 1));
   JS_SetPropertyStr(ctx, api, "read", JS_NewCFunction(ctx, read_book, "read", 1));
   JS_SetPropertyStr(ctx, api, "cover", JS_NewCFunction(ctx, read_cover, "cover", 4));
   JS_SetPropertyStr(ctx, api, "poll", JS_NewCFunction(ctx, take_answers, "poll", 0));

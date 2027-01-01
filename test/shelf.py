@@ -27,14 +27,15 @@ def screen(name):
 COPPER, LIGHT, DARK = (0xC8, 0x79, 0x3A), (0xF2, 0xF0, 0xEB), (0x11, 0x13, 0x15)
 
 
-def check(name, selected, top):
-    """The 24 covers on screen from row `top` by their colour, the frame of the selected one, and the room in its colour."""
+def check(name, selected, top, gone=0):
+    """The 24 covers on screen from row `top` by their colour, the frame of the selected one, and the room in its colour.
+    The first `gone` books aren't on the shelf."""
     pixel = screen(name)
     room = tuple(part // 3 for part in colour(selected)) if selected >= FIRST_COLOURED else DARK
     above = {pixel(x, y) for x in range(77, 1843) for y in range(169, 178)}
     assert pixel(5, 5) == room and above == {room}, f"{name}: the room isn't {room}, or the title reaches the covers"
     for place in range(24):
-        number, left, foot = top * 8 + place, 82 + place % 8 * 225, 455 + place // 8 * 300
+        number, left, foot = top * 8 + place + gone, 82 + place % 8 * 225, 455 + place // 8 * 300
         if number >= BOOKS: continue
         if number >= FIRST_COLOURED:
             for x, y in ((left + 2, foot - 2), (left + 177, foot - 266)):
@@ -46,6 +47,8 @@ def check(name, selected, top):
 empty = screen("empty")
 assert any(empty(x, y) == LIGHT for x in range(600, 1320) for y in range(400, 680)), "an empty shelf says nothing"
 assert screen("arbol")(90, 200) == COPPER, "a book without a cover isn't a copper box"
+check("added", 0, 0)
+check("deleted", 1, 0, gone=1)
 check("arbol", 0, 0)
 check("returned", SYNCED, 0)
 check("held", 35, 3)

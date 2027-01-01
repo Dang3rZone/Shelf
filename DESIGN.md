@@ -11,7 +11,7 @@ Shelf reads ebooks, plays audiobooks, or does both at once with the spoken sente
 - Circle goes back. On the shelf it closes Shelf.
 
 ## Finding books
-- Every drive can have one folder called `shelf`: in `/data`, and at the top of extended storage, the M.2 and USB drives. A drive that's missing is skipped. Shelf looks once, when it starts.
+- Every drive can have one folder called `shelf`: in `/data`, and at the top of extended storage, the M.2 and USB drives. A drive that's missing is skipped. Shelf looks again every 3 seconds while the shelf is on screen, so books and drives come and go by themselves. A file whose size changed is read again, because it can still be on its way.
 - The files right in it are the books, told apart by their name: `.epub`, `.m4b`, `.m4a` and `.mp3`. Folders inside it wait for #8 and #17.
 - Titles, authors and covers come from the files. A book that doesn't say its title gets its file's name.
 - They're read on a thread of their own, next to the open book, because a cover takes too long for one frame. Only the covers around the selected one are kept, so 200 books take no more memory than 40.

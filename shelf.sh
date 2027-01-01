@@ -30,7 +30,7 @@ case "${1:-}" in
   dev) CC=clang CXX=clang++ run dev ;;
   build) run build ;;
   test)
-    # An empty shelf, and then the 200 books of test/library.py. The synced book: skip ahead, let the page turn, skip back, and go on to
+    # An empty shelf, where the 200 books of test/library.py turn up and the first one goes. Started again, the synced book: skip ahead, let the page turn, skip back, and go on to
     # its second sound. The sample book: a page on and back. Both audio files: skip 30 seconds in all, pause for one.
     # Then over the shelf by page, by row and by book. Circle has to go back to the shelf each time and then close the app
     # before the script reaches quit. The last start has to find the last opened book.
@@ -49,7 +49,12 @@ case "${1:-}" in
         PS5_REACT_INPUT_SCRIPT=wait:4000,$2,back,wait:3000,quit run preview | tee /dev/stderr)
       [[ $log == *"script: back"* && $log != *"script: quit"* ]] || { echo "FAIL: Circle didn't close Shelf"; exit 1; }
     }
-    preview empty shot:empty
+    mkdir -p "$sandbox/temp0"
+    shown() { until [[ -s $sandbox/temp0/$1.bmp ]]; do sleep 0.5; done; }
+    trap 'kill $(jobs -p) 2>/dev/null || true' EXIT # or a failed start leaves it waiting
+    { shown empty; python3 test/library.py "$sandbox/data/shelf"; shown added; rm "$sandbox/data/shelf/tree.EPUB"; } &
+    preview empty shot:empty,wait:9000,shot:added,wait:6000,shot:deleted
+    rm -r "$sandbox/data/shelf"
     python3 test/library.py "$sandbox/data/shelf"
     preview test "shot:arbol,right*5,$together,wait:2000,shot:returned,left,$read,left*2,$listen,wait:1000,right,$listen,$along,confirm,wait:500,back"
     preview again shot:again

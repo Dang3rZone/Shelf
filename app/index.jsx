@@ -1,6 +1,6 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {AppRegistry, BackHandler, Image, Text, tw, useController, Video, View} from '@ps5-react/core';
-import {findBooks, rememberOpened} from './library.js';
+import {rememberOpened, useBooks} from './library.js';
 import {EmptyShelf, Shelf} from './shelf.jsx';
 
 const {book} = globalThis.__ps5ReactNative;
@@ -111,10 +111,8 @@ function Player({path, title}) {
 }
 
 function App() {
-  const [books, setBooks] = useState(null);
   const [opened, setOpened] = useState(null);
-
-  useEffect(() => { findBooks().then(setBooks); }, []);
+  const books = useBooks(!opened);
 
   // Circle goes back to the shelf, and from there it leaves.
   useEffect(() => {

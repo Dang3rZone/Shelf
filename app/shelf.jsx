@@ -13,8 +13,8 @@ function length(seconds) {
   return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
 }
 
-function Backdrop({path, fades, onShown}) {
-  const cover = useCover(path, 480, 270, true);
+function Backdrop({book, fades, onShown}) {
+  const cover = useCover(book, 480, 270, true);
   return cover && (
     <motion.View className="absolute inset-0" initial={fades && {opacity: 0}} animate={{opacity: 1}} onAnimationComplete={onShown}>
       <Image layer imageName={cover.image} resizeMode="stretch" className="w-screen h-screen" />
@@ -23,21 +23,21 @@ function Backdrop({path, fades, onShown}) {
 }
 
 // The selected cover lights the room. A new one fades in over the last.
-function Room({path}) {
-  const [paths, setPaths] = useState([path]);
+function Room({book}) {
+  const [books, setBooks] = useState([book]);
 
   useEffect(() => {
-    const timer = setTimeout(() => setPaths(paths => [...paths.filter(other => other !== path), path]), BACKDROP_WAIT);
+    const timer = setTimeout(() => setBooks(books => [...books.filter(other => other.path !== book.path), book]), BACKDROP_WAIT);
     return () => clearTimeout(timer);
-  }, [path]);
+  }, [book]);
 
-  return paths.map((path, place) => (
-    <Backdrop key={path} path={path} fades={place > 0} onShown={() => setPaths(paths => paths.slice(paths.indexOf(path)))} />
+  return books.map((book, place) => (
+    <Backdrop key={book.path} book={book} fades={place > 0} onShown={() => setBooks(books => books.slice(books.indexOf(book)))} />
   ));
 }
 
 function Cover({book, selected}) {
-  const cover = useCover(book.path, COVER.width, COVER.height);
+  const cover = useCover(book, COVER.width, COVER.height);
 
   return (
     <View className={selected ? 'p-[4px] bg-light' : 'p-[4px]'}>
@@ -73,9 +73,9 @@ export function Shelf({books, onOpen}) {
   // Selects a book and keeps its row on screen, with `top` the first row there.
   const place = (index, top) => {
     const selected = clamp(index, 0, books.length - 1), row = Math.floor(selected / COLUMNS);
-    return {selected, top: clamp(clamp(top, 0, Math.max(rows - ROWS, 0)), row - ROWS + 1, row)};
+    return {books, selected, top: clamp(clamp(top, 0, Math.max(rows - ROWS, 0)), row - ROWS + 1, row)};
   };
-  const [{selected, top}, setPlace] = useState(() => {
+  const [{selected, top, books: before}, setPlace] = useState(() => {
     const last = lastOpened(), index = books.findIndex(book => book.path === last);
     return place(index, Math.floor(index / COLUMNS) - 1);
   });
@@ -91,12 +91,19 @@ export function Shelf({books, onOpen}) {
     if (action === 'confirm') onOpen(book);
   });
 
+  // Books came or went: stay on the same one, or on the one that took its place.
+  if (before !== books) {
+    const index = books.findIndex(({path}) => path === before[selected].path);
+    setPlace(place(index < 0 ? selected : index, top));
+    return null;
+  }
+
   // A row above and one below are there already, for when they slide in.
   const first = Math.max(top - 1, 0), shown = Math.min(top + ROWS + 1, rows) - first;
 
   return (
     <>
-      <Room path={book.path} />
+      <Room book={book} />
       <View className="absolute inset-x-[51px] top-[12px] h-[100px] justify-end gap-1">
         <Text className={`font-literata text-light line-clamp-2 ${book.title.length <= 40 ? 'text-[42px]' : 'text-2xl'}`}>{book.title}</Text>
         <View className="flex-row items-center gap-3">
@@ -121,6 +128,5 @@ export const EmptyShelf = () => (
     <Text className="font-atkinson text-2xl text-light/[.72]">
       Put your books in /data/shelf, or in a folder called shelf on a USB or M.2 drive.
     </Text>
-    <Text className="font-atkinson text-2xl text-light/[.72]">Then close Shelf with Circle and open it again.</Text>
   </>
 );
