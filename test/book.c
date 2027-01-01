@@ -1,23 +1,67 @@
-// Prints a book's text, one line per run of a font: page, font and text, with tabs between them.
+// Prints a book, with tabs between the columns. Without sound, its text, one line per run of a font: page, font and text.
+// With sound, what shows every half second: audio file, time, sentence, page, where the copper line is and the lit letters.
 #include "../native/book.c"
+
+enum { WIDTH = 1716, HEIGHT = 960 }; // the app's page on a 1920x1080 screen
+static uint32_t picture[HEIGHT][WIDTH];
+
+static void print_letter(int letter) {
+  char utf8[FZ_UTFMAX + 1] = "";
+  fz_runetochar(utf8, letter);
+  fputs(utf8, stdout);
+}
+
+// A letter is lit if the middle of it has the page's full ink. One without a width is joined to the one before it.
+static int is_lit(const fz_stext_char *letter) {
+  static int lit;
+  const float width = letter->quad.ur.x - letter->quad.ul.x;
+  if (!width) return lit;
+  for (int y = letter->origin.y - letter->size * 0.9f; y < letter->origin.y + letter->size * 0.25f; ++y)
+    for (int x = letter->quad.ul.x + width / 4; x < letter->quad.ur.x - width / 4; ++x)
+      if ((picture[y][x] & 0xFF) < 60) return lit = 1;
+  return lit = 0;
+}
+
+static void print_lit(int page) {
+  int left = WIDTH, top = HEIGHT, right = 0, bottom = 0;
+  fz_stext_options options = {0};
+  fz_stext_page *text = fz_new_stext_page_from_page_number(ctx, book, page, &options);
+  for (int y = 0; y < HEIGHT; ++y)
+    for (int x = 0; x < WIDTH; ++x)
+      if (picture[y][x] == 0xFFC8793A)
+        left = fz_mini(left, x), top = fz_mini(top, y), right = fz_maxi(right, x), bottom = fz_maxi(bottom, y);
+  printf("%d %d %d %d\t", left, top, right, bottom);
+  for (fz_stext_block *block = text->first_block; block; block = block->next)
+    for (fz_stext_line *line = block->u.t.first_line; line; line = line->next)
+      for (fz_stext_char *letter = line->first_char; letter; letter = letter->next)
+        if (is_lit(letter)) print_letter(letter->c);
+  fz_drop_stext_page(ctx, text);
+}
 
 int main(int argc, char **argv) {
   char error[256];
+  int sounds;
   (void)argc;
-  // The app's page on a 1920x1080 screen.
-  const int pages = book_open(argv[1], argv[2], 1716, 960, 52, error, sizeof error);
+  const int pages = book_open(argv[1], argv[2], WIDTH, HEIGHT, 52, &sounds, error, sizeof error);
   if (!pages) return fprintf(stderr, "%s\n", error), 1;
-  for (int page = 0; page < pages; ++page) {
+  for (int step = 0; step < sounds * 120; ++step) {
+    int sentence, page;
+    if (!book_follow(step / 120, step % 120 / 2.0, &sentence, &page, error, sizeof error) ||
+        !book_draw(page, sentence, picture, error, sizeof error))
+      return fprintf(stderr, "%s\n", error), 1;
+    printf("%d\t%.1f\t%d\t%d\t", step / 120, step % 120 / 2.0, sentence, page);
+    print_lit(page);
+    puts("");
+  }
+  for (int page = 0; page < pages && !sounds; ++page) {
     fz_font *font = NULL;
     fz_stext_options options = {0};
     fz_stext_page *text = fz_new_stext_page_from_page_number(ctx, book, page, &options);
     for (fz_stext_block *block = text->first_block; block; block = block->next)
       for (fz_stext_line *line = block->u.t.first_line; line; line = line->next)
         for (fz_stext_char *character = line->first_char; character; character = character->next) {
-          char utf8[FZ_UTFMAX + 1] = "";
-          fz_runetochar(utf8, character->c);
           if (character->font != font) printf("\n%d\t%s\t", page + 1, fz_font_name(ctx, font = character->font));
-          fputs(utf8, stdout);
+          print_letter(character->c);
         }
     fz_drop_stext_page(ctx, text);
   }

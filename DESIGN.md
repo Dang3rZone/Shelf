@@ -20,7 +20,14 @@ Shelf reads ebooks, plays audiobooks, or does both at once with the spoken sente
 - The framework's `<Video>` plays the audio in an element of one pixel. Its position comes from what the sound output has played, so it's what you hear right now.
 - `patches/audio-with-cover.patch`: a cover inside an audio file counted as a video, and the player waited for its next picture after every skip, so the sound never came back.
 - An mp3 can be silent for a moment after a skip, up to about 0.13 seconds at 32 kbps. The position stays right.
-- Until the shelf lists books (#6), the app opens `app/books/quijote.epub`, then the two files in `app/audio/`. The tone changes at 0:10 and 0:40, so the position can be checked by ear.
+- Until the shelf lists books (#6), the app opens `app/books/quijote.epub`, then the two files in `app/audio/`. The tone changes at 0:10 and 0:40, so the position can be checked by ear. A `test.epub` put in `books/` comes first. Its name is fixed because the console can't list the app's own folder.
+
+## Read along
+- A book with sound is an EPUB 3 with Media Overlays: a file per chapter says which element is read when.
+- MuPDF already knows where each word of an element is, so the highlight needs no text search and a repeated sentence is never mixed up. It keeps that to itself, so `native/book.c` uses its private headers, which fit only the commit in `native/build.sh`.
+- The timings say nothing about pages. A sentence that goes on to the next page turns it by how many of its letters come before.
+- Its audio files are copied out of the book one at a time, because they can be compressed in there. A file is copied at once, so a big one holds the screen for a moment.
+- A new sentence draws the page again. Between sentences the last one stays lit.
 
 ## Look
 The book lights the room: the selected cover, blurred and darkened, is the background of every screen. A copper line is the shelf, the progress and the underline of the spoken sentence.
@@ -47,7 +54,7 @@ Shelf, Listen, Read and Together, bottom centre, with a copper pill behind the a
 - **Shelf (#6)**: covers stand on a copper line that runs off both sides. The selected one is in the middle at 414x620, the others are 254x380. Its title is on top at 112 px, smaller when it's long and never cut, then the author, the time left and marks for text and audio. The last opened book starts selected.
 - **Listen (#7)**: the cover at 452x678 on the left and the chapter title at 74 px. The chapters are spines on a shelf, each as wide as it is long. Finished ones are copper, the current one is taller and fills up. With many chapters the gaps shrink before the spines do.
 - **Read (#12, #14)**: one centred page by default, with text at 52 px, about 62 characters a line. The other sizes are 44, 60 and 72. Two pages is an option, and the choice is remembered.
-- **Together (#18)**: the same page as Read. The spoken sentence is at full strength with a 4 px copper underline, the rest at about 38 percent. One slim line shows the play state and the time.
+- **Together (#18)**: the same page as Read, following the voice. The spoken sentence is at full strength with a 4 px copper underline, the rest at about 38 percent. One slim line shows the play state and the time.
 
 ## Controls
 | Button | Does |
