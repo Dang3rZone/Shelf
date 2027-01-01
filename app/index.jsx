@@ -16,7 +16,7 @@ const EM = PAGE.height * 52 / 960;
 
 const Hint = ({children}) => (
   <Text className="font-literata text-xl text-copper">
-    {`${children}    Circle: back to the shelf    Made with MuPDF and FFmpeg`}
+    {`${children}    Circle: back to the shelf`}
   </Text>
 );
 

@@ -76,6 +76,8 @@ Shelf, Listen, Read and Together, bottom centre, with a copper pill behind the a
 - **Read (#12, #14)**: one centred page by default, with text at 52 px, about 62 characters a line. The other sizes are 44, 60 and 72. Two pages is an option, and the choice is remembered.
 - **Together (#18)**: the same page as Read, following the voice. The spoken sentence is at full strength with a 4 px copper underline, the rest at about 38 percent. One slim line shows the play state and the time.
 
+- **About**: Options on the shelf opens it, over the right side: who made Shelf, where to leave a star, and the credits. The PS5 can't open links, so it shows the address. Nothing about it shows while you read or listen.
+
 ## Controls
 | Button | Does |
 | --- | --- |
@@ -83,6 +85,7 @@ Shelf, Listen, Read and Together, bottom centre, with a copper pill behind the a
 | L1, R1 | a screen of books on the shelf, change chapter in Listen (L1 goes to the start of this one first, after 3 seconds), turn the page in Read |
 | D-pad | move over the shelf, skip 30 seconds in Listen, turn the page in Read |
 | Down | reach the chapters in Listen, and then speed (#10) and sleep (#11). Up goes back to the sound |
+| Options | about Shelf, on the shelf |
 | Cross | open or play, play from a sentence in Together |
 | Square | one or two pages in Read |
 | Circle | go back |

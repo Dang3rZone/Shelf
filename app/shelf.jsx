@@ -1,5 +1,6 @@
 import {memo, useEffect, useState} from 'react';
 import {Image, motion, Text, tw, useController, View} from '@ps5-react/core';
+import {About} from './about.jsx';
 import {useCover} from './library.js';
 import {lastOpened, placeOf} from './places.js';
 import {spoken} from './time.js';
@@ -67,9 +68,13 @@ export function Shelf({books, onSelect, onOpen}) {
   });
   const book = books[selected], left = size(book, placeOf(book).progress);
 
+  const [about, setAbout] = useState(false);
+
   useEffect(() => onSelect(book), [book]);
 
   useController(action => {
+    if (about) return;
+    if (action === 'options') setAbout(true);
     if (action === 'left') setPlace(place(selected - 1, top));
     if (action === 'right') setPlace(place(selected + 1, top));
     if (action === 'up' && selected >= COLUMNS) setPlace(place(selected - COLUMNS, top));
@@ -98,6 +103,8 @@ export function Shelf({books, onSelect, onOpen}) {
           {!!left && <Text className="font-atkinson text-[19px] text-light/[.72]">{left}</Text>}
           {book.text && <Mark>Text</Mark>}
           {book.sound && <Mark>Audio</Mark>}
+          <View className="flex-1" />
+          <Text className="font-atkinson text-[19px] text-light/[.72]">Options: about Shelf</Text>
         </View>
       </View>
       <View className="absolute inset-x-[51px] top-[120px] bottom-0 overflow-hidden">
@@ -105,6 +112,7 @@ export function Shelf({books, onSelect, onOpen}) {
           <Row key={row} books={books} row={row} place={row - top} selected={row === Math.floor(selected / COLUMNS) ? selected % COLUMNS : -1} />
         ))}
       </View>
+      {about && <About onClose={() => setAbout(false)} />}
     </>
   );
 }

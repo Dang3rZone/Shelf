@@ -62,7 +62,7 @@ case "${1:-}" in
     rm -r "$sandbox/data/shelf"
     python3 test/library.py "$sandbox/data/shelf"
     preview test "shot:arbol,right*5,$together,wait:2000,shot:returned,left,$read,left*2,$m4b,wait:1000,right,$mp3,$along,confirm,wait:500,back,back" back
-    preview again "shot:again,l1*8,right*3,wait:2000,shot:places,confirm,wait:3000,back,right*2,confirm,wait:3000,back,left*3,confirm,wait:3000,right,wait:1000,back,confirm,wait:3000,back,back" back
+    preview again "shot:again,l1*8,right*3,wait:2000,shot:places,options,wait:500,shot:about,right,back,confirm,wait:3000,back,right*2,confirm,wait:3000,back,left*3,confirm,wait:3000,right,wait:1000,back,confirm,wait:3000,back,back" back
     cp "$sandbox/download0/places.json" "$framework/.build/places.json"
     preview cut right,confirm,wait:8000 quit
     python3 test/places.py "$framework/.build/places.json" "$sandbox/download0/places.json"

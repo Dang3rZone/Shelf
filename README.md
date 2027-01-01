@@ -6,6 +6,10 @@ Put your books in a folder called `shelf` in `/data`, or at the top of a USB or 
 
 It's at an early stage. [DESIGN.md](DESIGN.md) says where it's going, and [AGENTS.md](AGENTS.md) how to build and install it.
 
+## Made by Dang3rZone
+
+If you like the app, give it a star here on GitHub.
+
 ## Credits
 
 - [MuPDF](https://mupdf.com), by Artifex Software, lays out and draws the books. AGPL-3.0.

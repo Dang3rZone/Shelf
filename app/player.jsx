@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import {Image, Path, Svg, Text, tw, useController, View} from '@ps5-react/core';
-import {Choices} from './choices.jsx';
 import {useCover} from './library.js';
+import {Choices} from './panel.jsx';
 import {openingPlace, soundProgress, usePlace} from './places.js';
 import {useSound} from './sound.jsx';
 import {clock, spoken} from './time.js';

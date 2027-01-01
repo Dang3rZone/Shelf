@@ -69,4 +69,6 @@ check("again", BOOKS - 24, 21)
 places = screen("places")  # Clock two, with three quarters of it heard, and Broken, never opened
 assert (places(770, 452), places(930, 452)) == (COPPER, DARK), "the progress isn't on the cover"
 assert places(320, 452) == COPPER and places(480, 452) == COPPER, "a book that wasn't opened has progress"
+about = screen("about")
+assert about(1910, 540) == DARK and any(about(x, y) == LIGHT for x in range(1130, 1860) for y in range(40, 110)), "no About"
 print(f"shelf: {BOOKS} books")
