@@ -26,7 +26,7 @@ Shelf reads ebooks, plays audiobooks, or does both at once with the spoken sente
 - A book with sound is an EPUB 3 with Media Overlays: a file per chapter says which element is read when.
 - MuPDF already knows where each word of an element is, so the highlight needs no text search and a repeated sentence is never mixed up. It keeps that to itself, so `native/book.c` uses its private headers, which fit only the commit in `native/build.sh`.
 - The timings say nothing about pages. A sentence that goes on to the next page turns it by how many of its letters come before.
-- Its audio files are copied out of the book one at a time, because they can be compressed in there. A file is copied at once, so a big one holds the screen for a moment.
+- Its audio files are copied out of the book to `/download0` one at a time, because they can be compressed in there. The console gives the app 256 MB there (`downloadDataSize`), and no `/temp0`. A file is copied at once, so a big one holds the screen for a moment.
 - A new sentence draws the page again. Between sentences the last one stays lit.
 
 ## Look

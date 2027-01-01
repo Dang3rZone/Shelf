@@ -40,6 +40,7 @@ def copper(name):
     return f"{min(xs)} {min(ys)} {max(xs)} {max(ys)}"
 
 
+assert not (shots / "voice").exists(), "the sound is in /temp0, which the console doesn't have"
 shown = {moment[3]: moment[:2] for moment in moments}
 for name, sentence, pages in (
         ("start", 0, {0}), ("ahead", 3, {0}), ("turned", 4, {1}), ("behind", 1, {0}), ("next", 15, {3, 4})):

@@ -42,7 +42,7 @@ JSValue open_book(JSContext* ctx, JSValueConst, int, JSValueConst* argv) {
 }
 
 JSValue copy_sound(JSContext* ctx, JSValueConst, int, JSValueConst* argv) {
-  static constexpr char NAME[] = "/temp0/voice";
+  static constexpr char NAME[] = "/download0/voice";
   int sound = 0;
   if (JS_ToInt32(ctx, &sound, argv[0])) return JS_EXCEPTION;
   char path[PATH_MAX], error[256] = "path is not allowed";
