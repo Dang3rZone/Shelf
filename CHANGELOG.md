@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0
+
+Read books the way you like.
+
+- One page or two, four text sizes, two fonts, three margins, and light, sepia and dark pages. Press Options in a book.
+- The table of contents and your bookmarks are on Triangle, in audiobooks too.
+- Links inside a book work. Down picks one, Cross follows it and Circle comes back.
+- Pictures fit the page, and one that can't be shown leaves its description.
+- The time left in the chapter and the book, once Shelf knows how fast you read.
+
 ## 0.2.0
 
 The first release. Audiobooks and ebooks on your PS5.
