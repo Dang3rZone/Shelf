@@ -1,0 +1,324 @@
+diff --git a/native/desktop/CMakeLists.txt b/native/desktop/CMakeLists.txt
+index 5d79e58..26a7641 100644
+--- a/native/desktop/CMakeLists.txt
++++ b/native/desktop/CMakeLists.txt
+@@ -57,7 +57,7 @@ target_link_libraries(ps5-react-preview PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../
+ # Video: the pinned FFmpeg, built static by tools/ffmpeg.py.
+ # BEFORE: Homebrew's own FFmpeg headers sit in the SDL include directory, and must not be the ones seen.
+ target_include_directories(ps5-react-preview BEFORE PRIVATE "${FFMPEG_PREFIX}/include")
+-foreach(LIBRARY avformat avcodec swscale swresample avutil)
++foreach(LIBRARY avfilter avformat avcodec swscale swresample avutil)
+   target_link_libraries(ps5-react-preview PRIVATE "${FFMPEG_PREFIX}/lib/lib${LIBRARY}.a")
+ endforeach()
+ if(APPLE)
+diff --git a/native/shared/video_api.cpp b/native/shared/video_api.cpp
+index 0662ad0..197a48d 100644
+--- a/native/shared/video_api.cpp
++++ b/native/shared/video_api.cpp
+@@ -123,6 +123,7 @@ JSValue open(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+     options.audio = get_bool(ctx, settings, "audio", true);
+     options.volume = static_cast<float>(get_number(ctx, settings, "volume", 1));
+     options.start = get_number(ctx, settings, "start", 0);
++    options.speed = get_number(ctx, settings, "speed", 1);
+     JSValue output = JS_GetPropertyStr(ctx, settings, "audioOutput");
+     const bool known = JS_IsUndefined(output) || audio_output_mode(ctx, output, options.audio_output);
+     JS_FreeValue(ctx, output);
+@@ -228,6 +229,15 @@ JSValue set_audio_delay(JSContext* ctx, JSValueConst, int argc, JSValueConst* ar
+   return JS_UNDEFINED;
+ }
+ 
++JSValue set_speed(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
++  Entry* entry = argc >= 2 ? entry_arg(ctx, argv[0], "video.setSpeed") : nullptr;
++  double speed = 1;
++  if (!entry) return argc >= 2 ? JS_EXCEPTION : JS_ThrowTypeError(ctx, "video.setSpeed: expected id and speed");
++  if (JS_ToFloat64(ctx, &speed, argv[1])) return JS_EXCEPTION;
++  entry->player->set_speed(speed);
++  return JS_UNDEFINED;
++}
++
+ JSValue set_fit(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+   Entry* entry = argc >= 2 ? entry_arg(ctx, argv[0], "video.setResizeMode") : nullptr;
+   std::int32_t fit = 0;
+@@ -510,7 +520,7 @@ JSValue ps5_react_video_api(JSContext* ctx) {
+   const struct { const char* name; JSCFunction* call; int length; } functions[] = {
+     {"open", open, 2}, {"close", close, 1}, {"setPaused", set_paused, 2}, {"seek", seek, 2},
+     {"setVolume", set_volume, 2}, {"setMuted", set_muted, 2}, {"setLoop", set_loop, 2},
+-    {"setAudioDelay", set_audio_delay, 2}, {"setAudioOutput", set_audio_output, 2},
++    {"setAudioDelay", set_audio_delay, 2}, {"setSpeed", set_speed, 2}, {"setAudioOutput", set_audio_output, 2},
+     {"setResizeMode", set_fit, 2}, {"setUpscale", set_upscale, 2}, {"setCompare", set_compare, 3}, {"selectAudioTrack", select_audio, 2},
+     {"selectSubtitleTrack", select_subtitle, 2}, {"addSubtitle", add_subtitle, 4}, {"poll", poll, 0},
+   };
+diff --git a/native/shared/video_player.cpp b/native/shared/video_player.cpp
+index c9701d6..de0b4ec 100644
+--- a/native/shared/video_player.cpp
++++ b/native/shared/video_player.cpp
+@@ -11,6 +11,9 @@
+ 
+ extern "C" {
+ #include <libavcodec/avcodec.h>
++#include <libavfilter/avfilter.h>
++#include <libavfilter/buffersink.h>
++#include <libavfilter/buffersrc.h>
+ #include <libavformat/avformat.h>
+ #include <libavutil/channel_layout.h>
+ #include <libavutil/opt.h>
+@@ -192,18 +195,68 @@ bool sink_takes(iec61937::Codec codec) {
+   const audio_sink::Capabilities caps = audio_sink::current();
+   return codec == iec61937::Codec::ac3 ? caps.ac3 : codec == iec61937::Codec::eac3 ? caps.eac3 : caps.dts;
+ }
++
++// Makes sound faster or slower without changing its pitch: FFmpeg's atempo on stereo float at 48 kHz.
++class Tempo {
++public:
++  explicit Tempo(double speed) : graph_(avfilter_graph_alloc()), frame_(av_frame_alloc()) {
++    const std::string format = "sample_rate=" + std::to_string(kAudioRate) + ":sample_fmt=flt:channel_layout=stereo:time_base=1/" +
++                               std::to_string(kAudioRate);
++    AVFilterContext* tempo = nullptr;
++    ready_ = graph_ && frame_ &&
++      avfilter_graph_create_filter(&in_, avfilter_get_by_name("abuffer"), "in", format.c_str(), nullptr, graph_) >= 0 &&
++      avfilter_graph_create_filter(&tempo, avfilter_get_by_name("atempo"), "tempo", std::to_string(speed).c_str(), nullptr, graph_) >= 0 &&
++      avfilter_graph_create_filter(&out_, avfilter_get_by_name("abuffersink"), "out", nullptr, nullptr, graph_) >= 0 &&
++      avfilter_link(in_, 0, tempo, 0) >= 0 && avfilter_link(tempo, 0, out_, 0) >= 0 && avfilter_graph_config(graph_, nullptr) >= 0;
++  }
++  ~Tempo() {
++    av_frame_free(&frame_);
++    avfilter_graph_free(&graph_);
++  }
++  Tempo(const Tempo&) = delete;
++  Tempo& operator=(const Tempo&) = delete;
++
++  // Takes samples, none at the end of the stream, and gives what is ready to `write(samples, frames)`.
++  // False when that did.
++  template <typename Write> bool run(const float* samples, int frames, Write write) {
++    if (!ready_) return true;
++    if (frames) {
++      frame_->sample_rate = kAudioRate;
++      frame_->format = AV_SAMPLE_FMT_FLT;
++      frame_->ch_layout = AV_CHANNEL_LAYOUT_STEREO;
++      frame_->nb_samples = frames;
++      if (av_frame_get_buffer(frame_, 0) < 0) return true;
++      std::memcpy(frame_->data[0], samples, static_cast<std::size_t>(frames) * 2 * sizeof *samples);
++    }
++    const int sent = av_buffersrc_add_frame(in_, frames ? frame_ : nullptr);
++    av_frame_unref(frame_);
++    bool going = true;
++    while (sent >= 0 && going && av_buffersink_get_frame(out_, frame_) >= 0) {
++      going = write(reinterpret_cast<const float*>(frame_->data[0]), frame_->nb_samples);
++      av_frame_unref(frame_);
++    }
++    return going;
++  }
++
++private:
++  AVFilterGraph* graph_;
++  AVFrame* frame_;
++  AVFilterContext *in_ = nullptr, *out_ = nullptr;
++  bool ready_ = false;
++};
+ } // namespace
+ 
+ // The audio of one serial, written by the audio thread and read while routed: stereo float PCM at 48 kHz
+ // by the mixer, or IEC 61937 bursts at their carrier's rate by the bitstream output.
+ class AudioRing {
+ public:
+-  AudioRing(std::uint64_t serial, int bitstream_rate) : serial(serial), rate(bitstream_rate ? bitstream_rate : kAudioRate) {
++  AudioRing(std::uint64_t serial, int bitstream_rate, double speed = 1) : serial(serial), speed(speed), rate(bitstream_rate ? bitstream_rate : kAudioRate) {
+     // 0.68 s either way.
+     if (bitstream_rate) burst = std::make_unique<BurstRing>(bitstream_rate > kAudioRate ? 1u << 17 : 1u << 15);
+     else pcm = std::make_unique<hui::audio::StreamRing>(1u << 15);
+   }
+   const std::uint64_t serial;
++  const double speed; // seconds of the file in a second heard
+   const int rate; // frames per second
+   std::unique_ptr<hui::audio::StreamRing> pcm;
+   std::unique_ptr<BurstRing> burst;
+@@ -215,7 +268,8 @@ public:
+   // The media time the listener hears; it stands still while the ring is not read.
+   std::int64_t heard_us() const {
+     const std::uint64_t played = written.load() - available();
+-    return start_us.load() + static_cast<std::int64_t>(played) * 1000000 / rate - kAudioLatencyUs;
++    return start_us.load() +
++           static_cast<std::int64_t>((static_cast<std::int64_t>(played) * 1000000 / rate - kAudioLatencyUs) * speed);
+   }
+   std::int64_t buffered_us() const { return static_cast<std::int64_t>(available()) * 1000000 / rate; }
+   bool finished() const { return ended.load() && available() == 0; }
+@@ -225,6 +279,7 @@ Player::Player(std::string url, const Options& options) : url_(std::move(url)),
+   loop_ = options.loop;
+   audio_output_ = decode_audio_ = options.audio;
+   audio_mode_ = options.audio_output;
++  speed_ = std::clamp(options.speed, 0.5, 2.0);
+   muted_ = options.muted;
+   volume_ = std::clamp(options.volume, 0.0f, 1.0f);
+   playing_ = !options.paused;
+@@ -580,6 +635,8 @@ void Player::audio_main() {
+   SwrContext* resampler = nullptr;
+   AVFrame* decoded = av_frame_alloc();
+   std::vector<float> out;
++  double speed = 1;
++  std::unique_ptr<Tempo> tempo; // at any speed but 1
+   int stream_index = -1;
+   AudioOutput stream_mode = AudioOutput::pcm;
+   std::uint64_t serial = 0;
+@@ -635,6 +692,11 @@ void Player::audio_main() {
+     return !quit_;
+   };
+ 
++  const auto fill_pcm = [&](const float* samples, int frames) {
++    return fill(samples, static_cast<std::size_t>(frames),
++                [&](const float* data, std::size_t count) { return ring->pcm->write(data, count); });
++  };
++
+   // A burst from the packer: timed by its first frame's packet, or as following the previous burst.
+   const auto burst = [&](const std::uint16_t* words, std::size_t frames, std::int64_t time) {
+     const std::int64_t at = time != kNoPts ? time : next_burst_us;
+@@ -667,7 +729,9 @@ void Player::audio_main() {
+         ring.reset();
+         const int index = decode_audio_ ? audio_index_ : -1;
+         const AudioOutput mode = audio_mode_;
++        speed = speed_;
+         lock.unlock();
++        tempo = speed == 1 ? nullptr : std::make_unique<Tempo>(speed);
+         if (index != stream_index || mode != stream_mode || (!context && !bitstream)) open(index, mode);
+         else if (context) avcodec_flush_buffers(context);
+         else packer->reset(codec);
+@@ -711,6 +775,7 @@ void Player::audio_main() {
+       const int result = avcodec_receive_frame(context, decoded);
+       if (result < 0) {
+         if (result == AVERROR_EOF && draining) {
++          if (tempo && ring) tempo->run(nullptr, 0, fill_pcm);
+           std::lock_guard lock(mutex_);
+           if (serial == serial_) {
+             audio_eof_ = true;
+@@ -753,7 +818,7 @@ void Player::audio_main() {
+         if (serial != serial_) break;
+         trim = trim_before_us_;
+         if (!ring) {
+-          ring = std::make_shared<AudioRing>(serial, 0);
++          ring = std::make_shared<AudioRing>(serial, 0, speed);
+           filling_ = ring;
+         }
+       }
+@@ -766,10 +831,7 @@ void Player::audio_main() {
+         pts_us = trim;
+       }
+       if (ring->start_us.load() == kNoPts) ring->start_us = pts_us == kNoPts ? trim : pts_us;
+-      if (!fill(samples, static_cast<std::size_t>(frames), [&](const float* data, std::size_t count) {
+-            return ring->pcm->write(data, count);
+-          }))
+-        break;
++      if (!(tempo ? tempo->run(samples, frames, fill_pcm) : fill_pcm(samples, frames))) break;
+     }
+   }
+   if (bitstream) video_audio::close_bitstream(this);
+@@ -820,6 +882,16 @@ void Player::set_audio_mode(AudioOutput mode) {
+   if (audio_output_) seek(playhead_seconds());
+ }
+ 
++void Player::set_speed(double speed) {
++  speed = std::clamp(speed, 0.5, 2.0);
++  {
++    std::lock_guard lock(mutex_);
++    if (speed == speed_) return;
++    speed_ = speed;
++  }
++  if (audio_output_) seek(playhead_seconds());
++}
++
+ void Player::set_audio_output(bool on) {
+   if (on == audio_output_) return;
+   audio_output_ = on;
+diff --git a/native/shared/video_player.hpp b/native/shared/video_player.hpp
+index fae6b65..9b0802e 100644
+--- a/native/shared/video_player.hpp
++++ b/native/shared/video_player.hpp
+@@ -68,6 +68,7 @@ struct Options {
+   AudioOutput audio_output = AudioOutput::pcm;
+   float volume = 1;
+   double start = 0;                 // seconds
++  double speed = 1;                 // 0.5 to 2, with the pitch kept; for files without a picture
+   std::vector<std::string> headers; // "Name: value" request headers for http(s)
+ };
+ 
+@@ -96,6 +97,8 @@ public:
+   void set_audio_output(bool on);
+   // Decoded or passed through; a change reads the track again from the playhead.
+   void set_audio_mode(AudioOutput mode);
++  // Another speed of the sound; the track is read again from the playhead.
++  void set_speed(double speed);
+ 
+   // Stops playing audio and returns what the mixer may still read for a grain, to keep alive that long:
+   // the player may then be destroyed on another thread.
+@@ -145,6 +148,7 @@ private:
+   int audio_index_ = -1;                // the audio stream decoded, -1 for none
+   bool decode_audio_ = false;           // set_audio_output
+   AudioOutput audio_mode_ = AudioOutput::pcm;
++  double speed_ = 1;
+   std::int64_t demuxed_us_ = 0;         // media time of the newest packet read
+   std::int64_t playhead_us_ = 0;        // the clock at the last update, for read-ahead
+   std::shared_ptr<AudioRing> filling_;  // the ring the audio thread writes for serial_
+diff --git a/runtime/js/native.js b/runtime/js/native.js
+index 65b5d1e..a4164f0 100644
+--- a/runtime/js/native.js
++++ b/runtime/js/native.js
+@@ -854,6 +854,7 @@ export function openVideo(source, options, listener) {
+     setMuted: muted => video.setMuted(id, !!muted),
+     setLoop: loop => video.setLoop(id, !!loop),
+     setAudioDelay: seconds => video.setAudioDelay(id, seconds),
++    setSpeed: speed => video.setSpeed(id, speed),
+     setAudioOutput: mode => video.setAudioOutput(id, mode),
+     setResizeMode: mode => video.setResizeMode(id, mode),
+     setUpscale: model => video.setUpscale(id, model),
+diff --git a/runtime/js/video.js b/runtime/js/video.js
+index 4b3c967..e31a5d8 100644
+--- a/runtime/js/video.js
++++ b/runtime/js/video.js
+@@ -29,7 +29,7 @@ const upscaleModel = upscale => (upscale === true ? 'artcnn' : upscale || '');
+  */
+ export const Video = forwardRef(function Video(props, ref) {
+   const {source, paused = false, muted = false, volume = 1, repeat = false, resizeMode = 'contain', upscale = false, compare, audio = true,
+-         startTime = 0, audioDelay = 0, audioOutput = 'pcm', progressUpdateInterval = 250, subtitles, subtitleTrack = -1, onLoad, onProgress, onBuffer, onSeek,
++         startTime = 0, rate = 1, audioDelay = 0, audioOutput = 'pcm', progressUpdateInterval = 250, subtitles, subtitleTrack = -1, onLoad, onProgress, onBuffer, onSeek,
+          onEnd, onError, onStatus, onSubtitle, style, ...rest} = props;
+   const uri = typeof source === 'string' ? source : source?.uri;
+   const headers = typeof source === 'object' ? source?.headers : undefined;
+@@ -76,7 +76,7 @@ export const Video = forwardRef(function Video(props, ref) {
+         p.onProgress({currentTime: status.position, playableDuration: status.buffered, seekableDuration: status.duration});
+       }
+     };
+-    const player = openVideo(uri, {paused, muted, volume, loop: repeat, start: startTime, audio, headers, audioOutput}, listener);
++    const player = openVideo(uri, {paused, muted, volume, loop: repeat, start: startTime, speed: rate, audio, headers, audioOutput}, listener);
+     player.setResizeMode(FITS[resizeMode] ?? 0);
+     player.setUpscale(upscaleModel(upscale));
+     if (compare) player.setCompare(upscaleModel(compare.upscale), compare.split ?? 0.5);
+@@ -96,6 +96,7 @@ export const Video = forwardRef(function Video(props, ref) {
+   useEffect(() => { self.current.player?.setVolume(volume); }, [volume]);
+   useEffect(() => { self.current.player?.setLoop(repeat); }, [repeat]);
+   useEffect(() => { self.current.player?.setAudioDelay(audioDelay); }, [audioDelay]);
++  useEffect(() => { self.current.player?.setSpeed(rate); }, [rate]);
+   useEffect(() => { self.current.player?.setAudioOutput(audioOutput); }, [audioOutput]);
+   useEffect(() => { self.current.player?.setResizeMode(FITS[resizeMode] ?? 0); }, [resizeMode]);
+   useEffect(() => { self.current.player?.setUpscale(upscaleModel(upscale)); }, [upscale]);
+diff --git a/tools/ffmpeg.py b/tools/ffmpeg.py
+index 9f923da..162d01a 100644
+--- a/tools/ffmpeg.py
++++ b/tools/ffmpeg.py
+@@ -17,8 +17,9 @@ from common import DEPS, LOCK, ROOT, fetch, run
+ 
+ COMPONENTS = [
+     "--disable-everything", "--disable-autodetect", "--disable-programs", "--disable-doc", "--disable-debug",
+-    "--disable-avdevice", "--disable-avfilter", "--disable-postproc",
++    "--disable-avdevice", "--disable-postproc",
+     "--enable-avcodec", "--enable-avformat", "--enable-avutil", "--enable-swresample", "--enable-swscale",
++    "--enable-avfilter", "--enable-filter=abuffer,abuffersink,atempo",
+     "--enable-network", "--enable-pthreads", "--enable-version3",
+     "--enable-demuxer=mov,matroska,mpegts,mpegps,hls,avi,flv,flac,mp3,aac,ac3,eac3,dts,truehd,ogg,wav,ivf,webvtt,srt,ass",
+     "--enable-protocol=file,pipe,http,tcp,crypto,https,tls",
+@@ -29,7 +30,7 @@ COMPONENTS = [
+     "--enable-parser=h264,hevc,vp8,vp9,av1,mpeg4video,mpegvideo,vc1,mjpeg,aac,aac_latm,ac3,mpegaudio,opus,vorbis,flac,mlp,dca",
+     "--enable-bsf=h264_mp4toannexb,hevc_mp4toannexb,extract_extradata,aac_adtstoasc,vp9_superframe_split",
+ ]
+-LIBRARIES = ["libavformat.a", "libavcodec.a", "libswscale.a", "libswresample.a", "libavutil.a"]
++LIBRARIES = ["libavfilter.a", "libavformat.a", "libavcodec.a", "libswscale.a", "libswresample.a", "libavutil.a"]
+ 
+ 
+ def patches_digest():

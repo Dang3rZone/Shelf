@@ -1,8 +1,10 @@
 """Makes a shelf of 200 books: library.py <shelf folder>. In the order they stand on it:
 
-Árbol, without a cover. Broken, which isn't an EPUB. Clock, an m4b that doesn't say its title. Clock two, an mp3 that
-does. The sample book and its synced copy. Then Ébano 6 to 199, each with a cover in a colour of its own. The title
-of the last one is as long as Shelf shows."""
+Books: Árbol, without a cover. Broken, which isn't an EPUB. The sample book and its synced copy. Then Ébano 4 to 196,
+each with a cover in a colour of its own.
+
+Audiobooks: Clock, an m4b that doesn't say its title. Clock two, an mp3 that does. And a folder with three sounds and a
+picture, with a name as long as Shelf shows."""
 from pathlib import Path
 import shutil
 import struct
@@ -12,8 +14,8 @@ from zipfile import ZipFile
 import zlib
 
 HERE = Path(__file__).parent
-BOOKS = 200
-SYNCED, FIRST_COLOURED = 5, 6  # places on the shelf, from 0
+BOOKS = 197  # without the audiobooks
+SYNCED, FIRST_COLOURED = 3, 4  # places among them, from 0
 
 
 def colour(number): return number, 255 - number, 128  # red, green and blue
@@ -47,6 +49,17 @@ def tagged(mp3, **tags):
     return mp3[:6] + bytes(size >> 7 * (3 - place) & 127 for place in range(4)) + frames + mp3[10:]
 
 
+def cut(mp3, start, end):
+    """A part of tones.mp3, without its tags. A frame is 1152 samples, and the first one has no sound."""
+    place = 10 + sum(byte << 7 * (3 - place) for place, byte in enumerate(mp3[6:10]))
+    frames = []
+    while mp3[place:place + 2] == b"\xff\xfb":
+        size = 144 * (24 + 8 * (mp3[place + 2] >> 4)) * 1000 // 44100 + (mp3[place + 2] >> 1 & 1)
+        frames.append(mp3[place:place + size])
+        place += size
+    return b"".join(frames[round(1 + start * 44100 / 1152):round(1 + end * 44100 / 1152)])
+
+
 if __name__ == "__main__":
     shelf = Path(sys.argv[1])
     shelf.mkdir(parents=True)
@@ -58,5 +71,11 @@ if __name__ == "__main__":
     (shelf / "2.MP3").write_bytes(tagged((HERE / "tones.mp3").read_bytes(), TIT2="Clock two", TPE1="Reader", TPE2="Writer"))
     shutil.copy(HERE / "quijote.epub", shelf)
     subprocess.run([sys.executable, HERE / "sync.py", shelf / "quijote.epub", shelf / "synced.epub"], check=True)
-    for number in range(FIRST_COLOURED, BOOKS): epub(
-        shelf / f"{BOOKS - number}.epub", f"Ébano {number:03}" + " y más" * 35 * (number == BOOKS - 1), number)
+    for number in range(FIRST_COLOURED, BOOKS): epub(shelf / f"{BOOKS - number}.epub", f"Ébano {number:03}", number)
+    folder = shelf / (f"Ébano {BOOKS}" + " y más" * 34)
+    folder.mkdir()
+    # 10 seconds of each tone, out of order for anything that reads 10 before 2.
+    for name, start in (("1", 0), ("2", 10), ("10", 40)):
+        (folder / f"{name}.mp3").write_bytes(tagged(
+            b"ID3\4" + bytes(6) + cut((HERE / "tones.mp3").read_bytes(), start, start + 10), TPE1="Writer", TPE2="Narrated by Reader"))
+    (folder / "front.png").write_bytes(png(colour(BOOKS)))

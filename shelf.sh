@@ -30,30 +30,44 @@ case "${1:-}" in
   dev) CC=clang CXX=clang++ run dev ;;
   build) run build ;;
   test)
-    # An empty shelf, and then the 200 books of test/library.py. The synced book: skip ahead, let the page turn, skip back, and go on to
-    # its second sound. The sample book: a page on and back. Both audio files: skip 30 seconds in all, pause for one.
-    # Then along the shelf with the D-pad held. Circle has to go back to the shelf each time and then close the app
-    # before the script reaches quit. The last start has to find the last opened book.
+    # First an empty shelf, where the 200 books of test/library.py turn up and the first one goes.
+    # Then the synced book: skip ahead, let the page turn, skip back, and go on to its second sound. The sample book: a
+    # page on and back. The m4b: on and back by chapter, and to the last one from the list. The mp3, which has none: skip
+    # on, back and on, and pause for a second. The folder: to its second file, back to the first, and on until the third.
+    # Over the books by page, by row and by book. Circle has to go back to the shelf each time and then close the app
+    # before the script reaches quit. Started again, it has to find the last opened book and the place in three of them,
+    # and the m4b starts over once it's finished. The folder stops at the end of its first chapter. The last start ends like a console without power.
     together=confirm,wait:3000,shot:start,right,wait:500,shot:ahead,wait:3500,shot:turned,left,wait:500,shot:behind
     for _ in 1 2 3 4 5; do together+=,right,wait:200; done
     together+=,wait:3500,shot:next,right,wait:500,back
-    read=confirm,wait:3000,shot:first,right,wait:500,shot:second,l1,wait:500,shot:back,back
-    listen=confirm,wait:3000,right*2,wait:200,left,wait:200,right*2,wait:3000,confirm,wait:1000,confirm,wait:7000,back
-    along=right*32,wait:2000,shot:held,left*5,wait:2000,shot:turned-back,right*180,wait:2000,shot:end
+    read=confirm,wait:3000,shot:first,right,wait:500,shot:second,l1,wait:500,shot:back,right,wait:300,back
+    m4b=confirm,wait:3000,shot:chapter1,r1,wait:2000,r1,wait:2000,shot:chapter3,l1,wait:2000,triangle,wait:300,down,confirm,wait:2000,back
+    mp3=confirm,wait:3000,right,wait:3000,left,wait:1000,right,confirm,wait:1000,confirm,wait:7000,back
+    folder=confirm,wait:3000,r1,wait:2000,left,wait:2000,r1,wait:12000,back
+    along=l2,wait:300,r1,down,wait:2000,shot:held,left*5,wait:2000,shot:back-a-row,down*25,right*4,wait:2000,shot:end,l1,wait:2000,shot:page-up,right
     sandbox=$framework/.build/test/sandbox
     rm -rf "$framework/test" "$sandbox" && cp -r "$app" "$framework/test"
     app=$framework/test # with a shelf apart from the one of ./shelf.sh dev
     preview() {
       local log
       log=$(CC=clang CXX=clang++ SDL_AUDIODRIVER=disk SDL_DISKAUDIOFILE="$framework/.build/$1.pcm" \
-        PS5_REACT_INPUT_SCRIPT=wait:4000,$2,back,wait:3000,quit run preview | tee /dev/stderr)
-      [[ $log == *"script: back"* && $log != *"script: quit"* ]] || { echo "FAIL: Circle didn't close Shelf"; exit 1; }
+        PS5_REACT_INPUT_SCRIPT=wait:4000,$2,wait:3000,quit run preview | tee /dev/stderr)
+      [[ $log == *"script: $3"* && ( $3 == quit || $log != *"script: quit"* ) ]] || { echo "FAIL: $1 didn't end with $3"; exit 1; }
     }
-    preview empty shot:empty
+    mkdir -p "$sandbox/temp0"
+    shown() { until [[ -s $sandbox/temp0/$1.bmp ]]; do sleep 0.5; done; }
+    trap 'kill $(jobs -p) 2>/dev/null || true' EXIT # or a failed start leaves it waiting
+    { shown empty; python3 test/library.py "$sandbox/data/shelf"; shown added; rm "$sandbox/data/shelf/tree.EPUB"; } &
+    preview empty shot:empty,wait:9000,shot:added,wait:6000,shot:deleted,back back
+    rm -r "$sandbox/data/shelf"
     python3 test/library.py "$sandbox/data/shelf"
-    preview test "shot:arbol,right*5,$together,wait:2000,shot:returned,left,$read,left*2,$listen,wait:1000,right,$listen,$along,confirm,wait:500,back"
-    preview again shot:again
-    python3 test/tones.py "$framework/.build/test.pcm"
+    preview test "shot:arbol,right*3,$together,wait:2000,shot:returned,left,$read,r2,$m4b,wait:1000,right,$mp3,wait:1000,right,$folder,wait:2000,shot:audiobooks,$along,confirm,wait:500,back,back" back
+    sleep=r2,wait:300,right*2,confirm,wait:1000,options,r1,confirm,wait:12000,back
+    preview again "shot:again,$sleep,left,wait:2000,shot:places,options,wait:500,shot:about,right,back,confirm,wait:3000,back,l2,wait:300,right*3,confirm,wait:3000,back,r2,wait:300,confirm,wait:3000,right,wait:1000,back,confirm,wait:1000,square,down*4,confirm,wait:7000,back,back" back
+    cp "$sandbox/download0/places.json" "$framework/.build/places.json"
+    preview cut right,confirm,wait:8000 quit
+    python3 test/places.py "$framework/.build/places.json" "$sandbox/download0/places.json"
+    python3 test/tones.py "$framework"/.build/{test,again}.pcm
     clang -Wall -Wextra -Werror -I "$framework"/.deps/mupdf/include -I "$framework"/.deps/mupdf/source/html test/book.c \
       "$framework"/.deps/mupdf/build/linux/libmupdf{,-third}.a -lm -o "$framework/.build/book"
     "$framework/.build/book" test/quijote.epub app/assets > "$framework/.build/book.txt"
@@ -63,7 +77,7 @@ case "${1:-}" in
     ffmpeg=$(echo "$framework"/.deps/ffmpeg-*-desktop-linux/prefix)
     clang -Wall -Wextra -Werror -I "$ffmpeg/include" test/shelf.c native/shelf_audio.c "$framework/.deps/book-linux.o" \
       "$ffmpeg"/lib/lib{avformat,avcodec,swresample,avutil}.a -lm -lz -lssl -lcrypto -lpthread -o "$framework/.build/shelf"
-    "$framework/.build/shelf" "$sandbox"/data/shelf/* > "$framework/.build/shelf.txt"
+    "$framework/.build/shelf" "$sandbox"/data/shelf/{*,*/1.mp3} > "$framework/.build/shelf.txt"
     python3 test/shelf.py "$framework/.build/shelf.txt" "$sandbox/temp0"
     ;;
   *) sed -n 2p "$0" >&2; exit 1 ;;

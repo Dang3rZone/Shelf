@@ -1,7 +1,13 @@
-import {useEffect, useMemo, useRef, useState} from 'react';
-import {AppRegistry, BackHandler, Image, Text, tw, useController, Video, View} from '@ps5-react/core';
-import {findBooks, rememberOpened} from './library.js';
+import {useEffect, useMemo, useState} from 'react';
+import {AppRegistry, BackHandler, Image, Text, tw, useController, View} from '@ps5-react/core';
+import {useBooks} from './library.js';
+import {openingPlace, rememberOpened, soundProgress, usePlace} from './places.js';
+import {Choices, speedList} from './panel.jsx';
+import {Player} from './player.jsx';
+import {Room} from './room.jsx';
 import {EmptyShelf, Shelf} from './shelf.jsx';
+import {useSound} from './sound.jsx';
+import {clock} from './time.js';
 
 const {book} = globalThis.__ps5ReactNative;
 
@@ -9,45 +15,20 @@ const SKIP = 10;
 const PAGE = tw`w-[1144px] h-[640px]`; // 1716x960 on a screen 1920 wide, where text is 52
 const EM = PAGE.height * 52 / 960;
 
-const clock = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
-
 const Hint = ({children}) => (
   <Text className="font-literata text-xl text-copper">
-    {`${children}    Circle: back to the shelf    Made with MuPDF and FFmpeg`}
+    {`${children}    Circle: back to the shelf`}
   </Text>
 );
 
-// Plays a file while `sound` is on screen. Cross pauses, left and right skip.
-function useSound(source, props) {
-  const audio = useRef(null);
-  const [paused, setPaused] = useState(false);
-  const [{position, duration}, setTime] = useState({position: 0, duration: 0});
-  const [error, setError] = useState('');
-
-  const skip = seconds => {
-    const status = audio.current?.getStatus();
-    if (!status) return;
-    const target = Math.min(Math.max(status.position + seconds, 0), status.duration);
-    audio.current.seek(target);
-    setTime({position: target, duration: status.duration});
-  };
-
-  useController(action => {
-    if (action === 'confirm') setPaused(!paused);
-    if (action === 'left') skip(-SKIP);
-    if (action === 'right') skip(SKIP);
+// Text has no seconds, and its pages change with their size, so its place is how far it is.
+function Pages({file, pages, progress}) {
+  const last = Math.max(pages - 1, 1);
+  const [{page, image}, setView] = useState(() => {
+    const page = Math.round(progress * last);
+    return {page, image: book.draw(page, -1)};
   });
-
-  return {
-    position, time: `${clock(position)} / ${clock(duration)}`, state: error || (paused ? 'Paused' : 'Playing'),
-    sound: <Video ref={audio} source={source} paused={paused} className="w-px h-px" progressUpdateInterval={100}
-      onProgress={({currentTime, seekableDuration}) => setTime({position: currentTime, duration: seekableDuration})}
-      onError={event => setError(event.error)} {...props} />,
-  };
-}
-
-function Pages({pages}) {
-  const [{page, image}, setView] = useState(() => ({page: 0, image: book.draw(0, -1)}));
+  usePlace(file, {progress: page / last});
 
   useController(action => {
     const next = page + (action === 'right' || action === 'r1') - (action === 'left' || action === 'l1');
@@ -63,58 +44,61 @@ function Pages({pages}) {
 }
 
 // The page follows the voice.
-function Together({source, number, onEnd}) {
-  const {position, time, state, sound} = useSound(source, {onEnd});
+function Together({file, pages, source, number, last, at, speed, setSpeed, onEnd}) {
+  const {position, duration, paused, error, seek, setPaused, sound} = useSound([{path: source, start: 0}], {
+    at, onEnd, rate: speed, progressUpdateInterval: 100,
+  });
   const [sentence, page] = book.follow(number, position);
+  usePlace(file, {progress: last && soundProgress(position, duration) === 1 ? 1 : page / pages, number, at: position, speed});
+  const [choosing, setChoosing] = useState(false);
   const image = useMemo(() => book.draw(page, sentence), [page, sentence]);
+
+  useController(action => {
+    if (choosing) return;
+    if (action === 'confirm') setPaused(!paused);
+    if (action === 'square') setChoosing(true);
+    if (action === 'left') seek(position - SKIP);
+    if (action === 'right') seek(position + SKIP);
+  });
 
   return (
     <>
       {sound}
       <Image imageName={image} style={PAGE} />
-      <Hint>{`${state} ${time}    Cross: pause    Left, right: ${SKIP} seconds`}</Hint>
+      <Hint>{`${error || (paused ? 'Paused' : 'Playing')} ${clock(position)} / ${clock(duration)}    Cross: pause    Left, right: ${SKIP} seconds    Square: speed`}</Hint>
+      {choosing && <Choices list={speedList(speed, setSpeed)} onClose={() => setChoosing(false)} />}
     </>
   );
 }
 
-function Reader({path}) {
+function Reader({file}) {
   const [view, setView] = useState(() => {
     try {
-      const {pages, sounds} = book.open(path, PAGE.width, PAGE.height, EM);
-      return {pages, sounds, number: 0, source: sounds && book.sound(0)};
+      const {pages, sounds} = book.open(file.path, PAGE.width, PAGE.height, EM);
+      const {progress, number = 0, at} = openingPlace(file);
+      return {pages, sounds, progress, number, at, source: sounds && book.sound(number)};
     } catch (failure) {
       return {error: failure.message};
     }
   });
-  const {pages, sounds, number, source, error} = view;
+  const {pages, sounds, progress, number, at, source, error} = view;
+  const [speed, setSpeed] = useState(openingPlace(file).speed ?? 1);
 
   const playNext = () => {
-    if (number + 1 < sounds) setView({...view, number: number + 1, source: book.sound(number + 1)});
+    if (number + 1 < sounds) setView({...view, number: number + 1, at: 0, source: book.sound(number + 1)});
   };
 
   if (error) return <Text className="font-literata text-2xl text-light">{error}</Text>;
-  return source ? <Together key={number} source={source} number={number} onEnd={playNext} /> : <Pages pages={pages} />;
-}
-
-function Player({path, title}) {
-  const {time, state, sound} = useSound(path, {repeat: true});
-
-  return (
-    <>
-      {sound}
-      <Text className="font-literata text-4xl text-light text-center">{title}</Text>
-      <Text className="font-literata text-[67px] text-light">{time}</Text>
-      <Text className="font-literata text-2xl text-copper">{state}</Text>
-      <Hint>{`Cross: play or pause    Left, right: ${SKIP} seconds`}</Hint>
-    </>
-  );
+  return source ? (
+    <Together key={number} file={file} pages={pages} source={source} number={number} last={number === sounds - 1} at={at}
+      speed={speed} setSpeed={setSpeed} onEnd={playNext} />
+  ) : <Pages file={file} pages={pages} progress={progress} />;
 }
 
 function App() {
-  const [books, setBooks] = useState(null);
   const [opened, setOpened] = useState(null);
-
-  useEffect(() => { findBooks().then(setBooks); }, []);
+  const [selected, setSelected] = useState(null);
+  const books = useBooks(!opened);
 
   // Circle goes back to the shelf, and from there it leaves.
   useEffect(() => {
@@ -132,10 +116,15 @@ function App() {
   };
 
   let screen = <Text className="font-atkinson text-2xl text-light">Looking for your books</Text>;
-  if (opened) screen = opened.text ? <Reader {...opened} /> : <Player {...opened} />;
-  else if (books) screen = books.length ? <Shelf books={books} onOpen={open} /> : <EmptyShelf />;
+  if (opened) screen = opened.text ? <Reader file={opened} /> : <Player book={opened} />;
+  else if (books) screen = books.length ? <Shelf books={books} onSelect={setSelected} onOpen={open} /> : <EmptyShelf />;
 
-  return <View className="w-screen h-screen items-center justify-center gap-4 bg-room">{screen}</View>;
+  return (
+    <View className="w-screen h-screen items-center justify-center gap-4 bg-room">
+      {selected && <Room book={selected} />}
+      {screen}
+    </View>
+  );
 }
 
 AppRegistry.registerComponent('shelf', () => App);

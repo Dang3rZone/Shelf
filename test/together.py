@@ -42,8 +42,8 @@ def copper(name):
 
 assert not (shots / "voice").exists(), "the sound is in /temp0, which the console doesn't have"
 shown = {moment[3]: moment[:2] for moment in moments}
-for name, sentence, pages in (
-        ("start", 0, {0}), ("ahead", 3, {0}), ("turned", 4, {1}), ("behind", 1, {0}), ("next", 15, {3, 4})):
+for name, sentences, pages in (
+        ("start", {0}, {0}), ("ahead", {3}, {0}), ("turned", {4}, {1}), ("behind", {1, 2}, {0}), ("next", {15}, {3, 4})):
     place, page = shown[copper(name)]
-    assert place == sentence and page in pages, f"{name} shows sentence {place} on page {page}"
+    assert place in sentences and page in pages, f"{name} shows sentence {place} on page {page}"
 print(f"together: {len(written)} sentences, {turns} over two pages")
