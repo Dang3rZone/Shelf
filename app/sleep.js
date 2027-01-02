@@ -28,7 +28,7 @@ export function useSleep({paused, chapterLeft, stop}) {
   return {
     volume: left === null ? 1 : Math.min(left / FADE, 1),
     list: {
-      name: 'Sleep', value: timer === null ? 'off' : timer === CHAPTER ? 'at the end of the chapter' : `in ${Math.ceil(timer / 60)} min`,
+      name: 'Sleep', value: timer === null ? 'off' : timer === CHAPTER ? 'after chapter' : `in ${Math.ceil(timer / 60)} min`,
       chosen: 0, pick: index => setTimer([null, ...MINUTES.map(minutes => minutes * 60), CHAPTER][index]),
       choices: ['Off', ...MINUTES.map(minutes => `${minutes} min`), 'End of the chapter'].map(label => ({label})),
     },

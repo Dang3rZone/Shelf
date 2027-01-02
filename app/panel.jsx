@@ -1,5 +1,6 @@
 import {useEffect, useState} from 'react';
-import {BackHandler, Text, useController, View} from '@ps5-react/core';
+import {BackHandler, Text, tw, useController, View} from '@ps5-react/core';
+import {Icon} from './icon.jsx';
 
 const ROWS = 11; // on screen
 
@@ -20,6 +21,20 @@ export function Panel({title, onClose, children}) {
     </View>
   );
 }
+
+const BUTTONS = {
+  triangle: 'M12 4 L21 20 H3 Z',
+  square: 'M4 4 H20 V20 H4 Z',
+  options: 'M3 6 H21 M3 12 H21 M3 18 H21',
+};
+
+/** A button of the controller and what it does. */
+export const Button = ({button, children}) => (
+  <View className="flex-row items-center gap-3 h-[52px] px-5 rounded-full bg-light/[.28]">
+    <Icon d={BUTTONS[button]} size={tw`w-[24px] h-[24px]`} fill="none" stroke="#F2F0EB" strokeWidth={2.5} />
+    <Text className="font-atkinson text-[22px] text-light">{children}</Text>
+  </View>
+);
 
 const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2];
 

@@ -56,7 +56,7 @@ function Together({file, pages, source, number, last, at, speed, setSpeed, onEnd
   useController(action => {
     if (choosing) return;
     if (action === 'confirm') setPaused(!paused);
-    if (action === 'down') setChoosing(true);
+    if (action === 'square') setChoosing(true);
     if (action === 'left') seek(position - SKIP);
     if (action === 'right') seek(position + SKIP);
   });
@@ -65,7 +65,7 @@ function Together({file, pages, source, number, last, at, speed, setSpeed, onEnd
     <>
       {sound}
       <Image imageName={image} style={PAGE} />
-      <Hint>{`${error || (paused ? 'Paused' : 'Playing')} ${clock(position)} / ${clock(duration)}    Cross: pause    Left, right: ${SKIP} seconds    Down: speed`}</Hint>
+      <Hint>{`${error || (paused ? 'Paused' : 'Playing')} ${clock(position)} / ${clock(duration)}    Cross: pause    Left, right: ${SKIP} seconds    Square: speed`}</Hint>
       {choosing && <Choices list={speedList(speed, setSpeed)} onClose={() => setChoosing(false)} />}
     </>
   );

@@ -1,7 +1,8 @@
 import {useEffect, useState} from 'react';
-import {Image, Path, Svg, Text, tw, useController, View} from '@ps5-react/core';
+import {Image, Text, tw, useController, View} from '@ps5-react/core';
+import {Icon} from './icon.jsx';
 import {useCover} from './library.js';
-import {Choices, speedList} from './panel.jsx';
+import {Button, Choices, speedList} from './panel.jsx';
 import {openingPlace, soundProgress, usePlace} from './places.js';
 import {useSleep} from './sleep.js';
 import {useSound} from './sound.jsx';
@@ -45,7 +46,6 @@ export function Player({book}) {
     length: book.seconds, at: openingPlace(book).at, rate: speed, volume, onEnd: () => setPaused(true),
   });
   usePlace(book, {progress: soundProgress(position, duration), at: position, speed});
-  const [option, setOption] = useState(-1); // the one the D-pad is on, or -1 for the sound
   const [list, setList] = useState(null);
 
   const starts = book.chapters.length ? book.chapters : [{title: '', start: 0}];
@@ -56,22 +56,23 @@ export function Player({book}) {
   const {title, start, end} = chapters[current];
   const sleep = useSleep({paused, chapterLeft: (end - position) / speed, stop: () => setPaused(true)});
   useEffect(() => setVolume(sleep.volume), [sleep.volume]);
-  const options = [chapters.length > 1 && {
-    name: 'Chapters', chosen: current, pick: index => seek(chapters[index].start),
-    choices: chapters.map(({title, start, end}) => ({label: title, detail: clock(end - start)})),
-  }, speedList(speed, setSpeed), sleep.list].filter(Boolean);
+  const lists = {
+    ...chapters.length > 1 && {triangle: {
+      name: 'Chapters', chosen: current, pick: index => seek(chapters[index].start),
+      choices: chapters.map(({title, start, end}) => ({label: title, detail: clock(end - start)})),
+    }},
+    square: speedList(speed, setSpeed),
+    options: sleep.list,
+  };
 
   useController(action => {
     if (list) return;
     if (action === 'l1') seek(position - start > BACK_TO_START ? start : chapters[Math.max(current - 1, 0)].start);
     if (action === 'r1' && chapters[current + 1]) seek(chapters[current + 1].start);
-    if (action === 'down') setOption(Math.max(option, 0));
-    if (action === 'up') setOption(-1);
-    const way = (action === 'right') - (action === 'left');
-    if (way && option < 0) seek(position + way * SKIP);
-    if (way && option >= 0) setOption(Math.max(Math.min(option + way, options.length - 1), 0));
-    if (action === 'confirm' && option >= 0) setList(options[option]);
-    if (action === 'confirm' && option < 0) {
+    if (action === 'left') seek(position - SKIP);
+    if (action === 'right') seek(position + SKIP);
+    if (lists[action]) setList(lists[action]);
+    if (action === 'confirm') {
       if (duration - position < 1) seek(0);
       setPaused(!paused);
     }
@@ -95,15 +96,11 @@ export function Player({book}) {
           <Dim>{clock(duration)}</Dim>
         </View>
         <View className="flex-row items-center gap-6">
-          <View className={`w-[84px] h-[84px] rounded-full items-center justify-center ${option < 0 ? 'bg-copper' : 'bg-light/[.28]'}`}>
-            <Svg viewBox="0 0 24 24" className="w-[44px] h-[44px]">
-              <Path d={paused ? 'M7 4 L20 12 L7 20 Z' : 'M6 4 H10 V20 H6 Z M14 4 H18 V20 H14 Z'} fill={option < 0 ? '#141210' : '#F2F0EB'} />
-            </Svg>
+          <View className="w-[84px] h-[84px] rounded-full items-center justify-center bg-copper">
+            <Icon d={paused ? 'M7 3 L21 12 L7 21 Z' : 'M5 3 H10 V21 H5 Z M14 3 H19 V21 H14 Z'} size={tw`w-[72px] h-[72px]`} fill="#141210" />
           </View>
-          {options.map(({name, value}, index) => (
-            <View key={name} className={`h-[52px] px-6 rounded-full justify-center ${index === option ? 'bg-copper' : 'bg-light/[.28]'}`}>
-              <Text className={`font-atkinson text-[22px] ${index === option ? 'text-ink' : 'text-light'}`}>{value ? `${name} ${value}` : name}</Text>
-            </View>
+          {Object.entries(lists).map(([button, {name, value}]) => (
+            <Button key={button} button={button}>{value ? `${name} ${value}` : name}</Button>
           ))}
         </View>
       </View>
