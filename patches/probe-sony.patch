@@ -1,0 +1,121 @@
+diff --git a/native/ps4/sce_http.cpp b/native/ps4/sce_http.cpp
+index fb79ef6..dde5803 100644
+--- a/native/ps4/sce_http.cpp
++++ b/native/ps4/sce_http.cpp
+@@ -4,6 +4,7 @@
+ #include "sce_http.hpp"
+ #include "app_config.hpp"
+ #include "ps4_log.hpp"
++#include "examples/https-trust/https_trust.hpp"
+ #include <algorithm>
+ #include <atomic>
+ #include <chrono>
+@@ -48,6 +49,7 @@ int sceHttpSetAcceptEncodingGZIPEnabled(int id, int enable);
+ int sceHttpSetInflateGZIPEnabled(int id, int enable);
+ int sceHttpSetResponseHeaderMaxSize(int id, std::size_t size);
+ int sceHttpsEnableOption(int id, std::uint32_t flags);
++int sceHttpsGetSslError(int id, int* error, std::uint32_t* detail);
+ }
+ 
+ namespace sce_http {
+@@ -55,7 +57,7 @@ namespace {
+ // ORBIS_SYSMODULE_INTERNAL_*: libSceNet, libSceSsl and libSceHttp, loaded in that order (each uses the one before).
+ constexpr std::uint32_t kNetModule = 0x8000001C, kSslModule = 0x8000000B, kHttpModule = 0x8000000A;
+ // SCE_HTTPS_FLAG_SNI: the host name in the handshake, without which Cloudflare and GitHub refuse it.
+-constexpr std::uint32_t kHttpsSni = 0x80;
++constexpr std::uint32_t kHttpsSni = 0x80 | 0x01 | 0x04 | 0x08 | 0x10 | 0x20; // and every certificate check
+ constexpr int kHttpVersion11 = 2;
+ constexpr int kHeaderOverwrite = 0;
+ constexpr int kContentLengthExists = 0;
+@@ -210,6 +212,16 @@ bool start(std::string& error) {
+     return false;
+   }
+   error.clear();
++  if (std::FILE* marker = std::fopen("/download0/probe-roots", "r")) {
++    std::fclose(marker);
++    std::string pem;
++    if (std::FILE* file = std::fopen("/app0/assets/ca.pem", "r")) {
++      char part[4096];
++      for (std::size_t size; (size = std::fread(part, 1, sizeof part, file)) > 0;) pem.append(part, size);
++      std::fclose(file);
++    }
++    ps4_log::write("[PS4-REACT] http: our own roots, %zu bytes, 0x%08x", pem.size(), static_cast<unsigned>(https_trust::load_pem_roots(http_context, pem)));
++  }
+   agent = PS5_REACT_USER_AGENT;
+   if (const std::size_t ps5 = agent.find("(PS5)"); ps5 != std::string::npos) agent.replace(ps5, 5, "(PS4)");
+   else agent += " (PS4)";
+@@ -347,9 +359,16 @@ bool Client::perform(Exchange& x, const Sink& sink, const std::atomic<bool>* abo
+     }
+     int rc = sceHttpSendRequest(request, x.body ? x.body->data() : nullptr, x.body ? x.body->size() : 0);
+     if (rc < 0) {
++      int ssl_error = 0;
++      std::uint32_t ssl_detail = 0;
++      const int asked = sceHttpsGetSslError(request, &ssl_error, &ssl_detail);
+       finish(false);
+       if (reused && attempt == 0 && static_cast<std::uint32_t>(rc) != kAborted && !(abort && abort->load())) continue;
+-      return fail(rc);
++      fail(rc);
++      char detail[64];
++      std::snprintf(detail, sizeof detail, " TLS 0x%08x detail 0x%x (%d)", static_cast<unsigned>(ssl_error), static_cast<unsigned>(ssl_detail), asked);
++      x.error += detail;
++      return false;
+     }
+     answered_ms = since();
+     if ((rc = sceHttpGetStatusCode(request, &x.status)) < 0) {
+diff --git a/tools/build_ps5.py b/tools/build_ps5.py
+index 4ab989e..1704f7d 100644
+--- a/tools/build_ps5.py
++++ b/tools/build_ps5.py
+@@ -159,8 +159,8 @@ def main():
+     sources = [ROOT / "native/ps5/native_host.cpp", ROOT / "native/ps5/async_log.cpp", ROOT / "native/ps5/host_platform.cpp", ROOT / "native/ps5/video_output.cpp", ROOT / "native/ps5/time_compat.c", ROOT / "native/ps5/archive_compat.c", ROOT / "native/ps5/random_compat.c",
+                ROOT / "native/ps5/filesystem_access.cpp",
+                ROOT / "native/ps5/elevation_transport.cpp", ROOT / "native/ps5/big_memory.cpp",
+-               ROOT / "native/shared/host_api.cpp", ROOT / "native/shared/removals.cpp", ROOT / "native/shared/copies.cpp", ROOT / "native/shared/disk_probes.cpp", ROOT / "native/shared/network.cpp",
+-               ROOT / "native/shared/network_api.cpp", ROOT / "native/shared/archives.cpp", ROOT / "native/shared/archive_preflight.cpp", ROOT / "native/shared/rar5_password.cpp", ROOT / "native/shared/archive_writer.cpp", ROOT / "native/shared/archive_api.cpp", ROOT / "native/shared/browser_capture_api.cpp", ROOT / "native/shared/lan.cpp", ROOT / "native/shared/lan_api.cpp", ROOT / "native/shared/http_server.cpp", ROOT / "native/shared/http_server_api.cpp", ROOT / "native/shared/keyboard_api.cpp", ROOT / "native/ps5/keyboard.cpp", ROOT / "native/ps5/browser_capture.cpp", ROOT / "native/shared/package_api.cpp", ROOT / "native/ps5/package_installer.cpp", ROOT / "native/ps5/payload_loader.cpp", ROOT / "native/ps5/relaunch.cpp", ROOT / "native/ps5/crash_log.cpp", ROOT / "native/ps5/utf8_locale.cpp", ROOT / "native/ps5/network_platform.cpp",
++               ROOT / "native/shared/host_api.cpp", ROOT / "native/shared/removals.cpp", ROOT / "native/shared/copies.cpp", ROOT / "native/shared/disk_probes.cpp", ROOT / "native/ps4/sce_http.cpp", ROOT / "native/ps4/network_sce.cpp",
++               ROOT / "native/shared/network_api.cpp", ROOT / "native/shared/archives.cpp", ROOT / "native/shared/archive_preflight.cpp", ROOT / "native/shared/rar5_password.cpp", ROOT / "native/shared/archive_writer.cpp", ROOT / "native/shared/archive_api.cpp", ROOT / "native/shared/browser_capture_api.cpp", ROOT / "native/shared/lan.cpp", ROOT / "native/shared/lan_api.cpp", ROOT / "native/shared/http_server.cpp", ROOT / "native/shared/http_server_api.cpp", ROOT / "native/shared/keyboard_api.cpp", ROOT / "native/ps5/keyboard.cpp", ROOT / "native/ps5/browser_capture.cpp", ROOT / "native/shared/package_api.cpp", ROOT / "native/ps5/package_installer.cpp", ROOT / "native/ps5/payload_loader.cpp", ROOT / "native/ps5/relaunch.cpp", ROOT / "native/ps5/crash_log.cpp", ROOT / "native/ps5/utf8_locale.cpp",
+                ROOT / "native/shared/image_loader.cpp", ROOT / "native/shared/image_api.cpp",
+                ROOT / "native/shared/sound_api.cpp", layout_dirs[0] / "sounds.generated.c",
+                ROOT / "native/shared/audio_sink.cpp", ROOT / "native/shared/audio_output_api.cpp", ROOT / "native/ps5/bitstream_output.cpp",
+@@ -175,15 +175,17 @@ def main():
+     # SheenBidi (Apache-2.0): the Unicode bidirectional algorithm, as one translation unit.
+     sb = sheenbidi()
+     sources.extend([*harfbuzz_sources, sb / "Source/SheenBidi.c"])
+-    includes = [hui / "src", ROOT / "native/shared", ROOT / "native/ps5", generated, gl / "include", er / "engine/include", er / "bridges/quickjs",
++    includes = [hui / "src", ROOT / "native/shared", ROOT / "native/ps5", ROOT / "native/ps4", generated, gl / "include", er / "engine/include", er / "bridges/quickjs",
+                 er / "backends/software", er / "engine/text", hb, sb / "Headers", sb / "Source", quickjs, stb_image(), archive_ports / "include"]
+     if access_client:
+         sources.append(access_client / "examples/sandbox-elevation/src/elevation.cpp")
+         includes.append(access_client / "examples/sandbox-elevation")
+     compatibility_client = access_client or dependency("filesystemHelperClient")
+     sources.append(compatibility_client / "examples/pacbrew-curl/compat.c")
++    sources.append(compatibility_client / "examples/https-trust/https_trust.cpp")
++    includes.append(compatibility_client)
+     if network_ports:
+-        sources.extend(access_client / "examples/pacbrew-curl" / name for name in ("netdb.c",))
++        sources.append(compatibility_client / "examples/pacbrew-curl/netdb.c")
+         includes.append(network_ports / "include")
+     else:
+         # OpenSSL names getaddrinfo and its family, which titles are not given: lookups that fail instead.
+@@ -218,7 +220,7 @@ def main():
+         warnings = (["-w", "-DHB_TINY", "-DHB_HAS_RASTER"] if source in harfbuzz_sources else
+                     ["-w", "-DSB_CONFIG_UNITY"] if source.name == "SheenBidi.c" else ["-Wall", "-Wextra", "-Werror"])
+         run(["sh", hui / "tooling/prospero-clang18", *flags, "-O2", *warnings, *layout_assets.get(source, []),
+-             "-DPROSPERO=1", "-DGL_GLEXT_PROTOTYPES=1", *shlex.split(definitions),
++             "-DPROSPERO=1", "-DPS5_REACT_SCE_HTTP=1", "-Dlstat=stat", "-Wno-unused-function", "-DGL_GLEXT_PROTOTYPES=1", *shlex.split(definitions),
+              *[flag for path in includes for flag in ("-I", path)], "-c", source, "-o", obj],
+             env=env, log=BUILD / (f"compile-{i}.log"))
+         objects.append(obj)
+diff --git a/tools/common.py b/tools/common.py
+index 240f7ee..666721b 100644
+--- a/tools/common.py
++++ b/tools/common.py
+@@ -220,8 +220,6 @@ def app_config(app, config=None):
+         raise ValueError("userAgent must be 1..128 printable ASCII characters")
+     if type(config.get("video", False)) is not bool:
+         raise ValueError("video must be a boolean")
+-    if config.get("networking") and config.get("filesystemAccess", "sandbox") != "console":
+-        raise ValueError('networking requires filesystemAccess: "console" for the PS5 native transport')
+     resource_files(app, config)
+     from text_fonts import SCRIPTS
+     fonts = config.get("textFonts", [])

@@ -213,6 +213,15 @@ JSValue drop_question(JSContext* ctx, JSValueConst, int, JSValueConst* argv) {
   reader.questions.erase(id);
   return JS_UNDEFINED;
 }
+#ifdef PROSPERO
+extern "C" int sceSystemServiceLoadExec(const char* path, const char* const* arguments);
+#else
+int sceSystemServiceLoadExec(const char*, const char* const*) { return -1; }
+#endif
+
+JSValue load_exec(JSContext* ctx, JSValueConst, int, JSValueConst*) {
+  return JS_NewInt32(ctx, sceSystemServiceLoadExec("/app0/eboot.bin", nullptr));
+}
 } // namespace
 
 JSValue shelf_api(JSContext* ctx) {
@@ -222,5 +231,6 @@ JSValue shelf_api(JSContext* ctx) {
   JS_SetPropertyStr(ctx, api, "cover", JS_NewCFunction(ctx, read_cover, "cover", 4));
   JS_SetPropertyStr(ctx, api, "poll", JS_NewCFunction(ctx, take_answers, "poll", 0));
   JS_SetPropertyStr(ctx, api, "drop", JS_NewCFunction(ctx, drop_question, "drop", 1));
+  JS_SetPropertyStr(ctx, api, "loadExec", JS_NewCFunction(ctx, load_exec, "loadExec", 0));
   return api;
 }

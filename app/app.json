@@ -6,5 +6,6 @@
   "resolution": "auto",
   "timeoutSeconds": 0,
   "video": true,
+  "networking": true,
   "resources": ["assets"]
 }

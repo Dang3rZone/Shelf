@@ -3,6 +3,7 @@ import {AppRegistry, BackHandler, Image, Text, tw, useController, View} from '@p
 import {useBooks} from './library.js';
 import {openingPlace, rememberOpened, soundProgress, usePlace} from './places.js';
 import {Choices, speedList} from './panel.jsx';
+import {Probe} from './probe.jsx';
 import {Player} from './player.jsx';
 import {Room} from './room.jsx';
 import {EmptyShelf, Shelf} from './shelf.jsx';
@@ -127,4 +128,4 @@ function App() {
   );
 }
 
-AppRegistry.registerComponent('shelf', () => App);
+AppRegistry.registerComponent('shelf', () => Probe);
