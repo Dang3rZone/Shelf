@@ -1,5 +1,6 @@
 """Checks the shelf: shelf.py <printed by shelf.c> <folder with the screenshots of ./shelf.sh test>."""
 from pathlib import Path
+import re
 import sys
 
 from library import BOOKS, FIRST_COLOURED, SYNCED, colour
@@ -10,9 +11,10 @@ assert known["tree.EPUB"] == ["Árbol", "José Núñez", "0", "0", ""]
 assert known["Broken.epub"] == ["", "", "0", "0", ""]
 assert known["Clock.m4b"][:7] == ["", "", "60", "1", "0 Uno/10 Dos/40 Tres/", "414", "414"]
 assert known["2.MP3"][:7] == ["Clock two", "Writer", "60", "1", "", "414", "414"]
+assert known["1.mp3"][:5] == ["", "Writer", "10", "1", ""]  # whose album artist is who reads it
 assert known["quijote.epub"] == ["Don Quijote de la Mancha", "Miguel de Cervantes", "0", "0", ""]
 assert known["synced.epub"] == ["Don Quijote de la Mancha, read aloud", "Miguel de Cervantes", "120", "1", ""]
-for name, number in (("194.epub", 6), ("193.epub", 7)):  # the two ways to name a cover
+for name, number in (("193.epub", 4), ("192.epub", 5)):  # the two ways to name a cover
     red, green, blue = colour(number)
     assert known[name] == [f"Ébano {number:03}", "José Núñez", "0", "0", "", "413", "620", f"FF{red:02X}{green:02X}{blue:02X}",
                            f"FF{red // 3:02X}{green // 3:02X}{blue // 3:02X}"], known[name]
@@ -28,7 +30,7 @@ COPPER, LIGHT, DARK = (0xC8, 0x79, 0x3A), (0xF2, 0xF0, 0xEB), (0x11, 0x13, 0x15)
 
 
 def check(name, selected, top, gone=0):
-    """The 24 covers on screen from row `top` by their colour, the frame of the selected one, and the room in its colour.
+    """The 24 books on screen from row `top` by their colour, the frame of the selected one, and the room in its colour.
     The first `gone` books aren't on the shelf."""
     pixel = screen(name)
     room = tuple(part // 3 for part in colour(selected)) if selected >= FIRST_COLOURED else DARK
@@ -38,7 +40,7 @@ def check(name, selected, top, gone=0):
         number, left, foot = top * 8 + place + gone, 82 + place % 8 * 225, 455 + place // 8 * 300
         if number >= BOOKS: continue
         if number >= FIRST_COLOURED:
-            for x, y in ((left + 2, foot - 8), (left + 177, foot - 266)):
+            for x, y in ((left + 2, foot - 8), (left + 90, foot - 2), (left + 177, foot - 266)):
                 assert pixel(x, y) == colour(number), f"{name}: {pixel(x, y)} at {x}, {y}, not book {number}"
         framed = pixel(left - 4, foot - 20) == LIGHT
         assert framed == (number == selected), f"{name}: the frame is {'' if framed else 'not '}on book {number}"
@@ -61,14 +63,26 @@ check("added", 0, 0)
 check("deleted", 1, 0, gone=1)
 check("arbol", 0, 0)
 check("returned", SYNCED, 0)
-check("held", 35, 3)
-check("back-a-row", 30, 3)
+check("held", 32, 3)
+check("back-a-row", 27, 3)
 check("end", BOOKS - 1, 22)
 check("page-up", BOOKS - 25, 19)
-check("again", BOOKS - 24, 21)
-places = screen("places")  # Clock two, with three quarters of it heard, and Broken, never opened
-assert (places(770, 452), places(930, 452)) == (COPPER, DARK), "the progress isn't on the cover"
-assert places(320, 452) == COPPER and places(480, 452) == COPPER, "a book that wasn't opened has progress"
+check("again", BOOKS - 24, 20)
+
+audiobooks, room = screen("audiobooks"), tuple(part // 3 for part in colour(BOOKS))  # on the third, the folder
+assert audiobooks(534, 200) == colour(BOOKS) and audiobooks(528, 435) == LIGHT, "the folder isn't the third audiobook"
+assert audiobooks(770, 300) == audiobooks(5, 5) == room, "there are more than three audiobooks"
+assert {audiobooks(x, y) for x in range(77, 1843) for y in range(169, 178)} == {room}, "a long title reaches the covers"
+for name, x in (("arbol", 1405), ("audiobooks", 1575)):  # the left end of Books and of Audiobooks, above the covers
+    assert screen(name)(x, 59) == COPPER != screen(name)(2980 - x, 59), f"{name}: the wrong kind is lit"
+places = screen("places")  # on the second, Clock two, with three quarters of it heard
+assert (places(320, 452), places(480, 452)) == (COPPER, DARK), "the progress isn't on the cover"
+
 about = screen("about")
-assert about(1910, 540) == DARK and any(about(x, y) == LIGHT for x in range(1130, 1860) for y in range(40, 110)), "no About"
-print(f"shelf: {BOOKS} books")
+source = (Path(__file__).parent / "../app/about.jsx").read_text()
+codes = re.findall(r"const \w+ = '([0-9a-f ]+)'", source)
+assert len(codes) == 2
+for rows, top in zip(codes, (162, 543)):
+    drawn = [int("".join("1" if about(1164 + x * 9 + 4, top + y * 9 + 4) != LIGHT else "0" for x in range(29)), 2) for y in range(29)]
+    assert drawn == [int(row, 16) for row in rows.split()], "a code isn't drawn the way it's written"
+print(f"shelf: {BOOKS} books and 3 audiobooks")

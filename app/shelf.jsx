@@ -1,4 +1,4 @@
-import {memo, useEffect, useState} from 'react';
+import {memo, useEffect, useMemo, useRef, useState} from 'react';
 import {Image, motion, Text, tw, useController, View} from '@ps5-react/core';
 import {About} from './about.jsx';
 import {useCover} from './library.js';
@@ -7,7 +7,7 @@ import {spoken} from './time.js';
 
 const COLUMNS = 8, ROWS = 3; // on screen
 const PAGE = COLUMNS * ROWS;
-const COLUMN = 150, ROW = 200; // from one cover to the next, in Tailwind's pixels
+const ROW = 200; // from one row to the next, in Tailwind's pixels
 const COVER = tw`w-[120px] h-[180px]`; // 180x270 on a screen 1920 wide
 
 function Cover({book, selected}) {
@@ -47,6 +47,8 @@ function size({seconds}, progress) {
   return progress ? `${Math.round(progress * 100)}%` : '';
 }
 
+const Dim = ({children}) => <Text className="font-atkinson text-[19px] text-light/[.72]">{children}</Text>;
+
 const Mark = ({children}) => (
   <View className="px-3 rounded-full border border-copper">
     <Text className="font-atkinson text-[19px] text-light">{children}</Text>
@@ -55,7 +57,8 @@ const Mark = ({children}) => (
 
 const clamp = (value, least, most) => Math.max(least, Math.min(value, most));
 
-export function Shelf({books, onSelect, onOpen}) {
+// The grid of one kind of books, from the book with the path `start`. It doesn't move while it's `idle`.
+function Grid({books, start, idle, onSelect, onOpen}) {
   const rows = Math.ceil(books.length / COLUMNS);
   // Selects a book and keeps its row on screen, with `top` the first row there.
   const place = (index, top) => {
@@ -63,18 +66,15 @@ export function Shelf({books, onSelect, onOpen}) {
     return {books, selected, top: clamp(clamp(top, 0, Math.max(rows - ROWS, 0)), row - ROWS + 1, row)};
   };
   const [{selected, top, books: before}, setPlace] = useState(() => {
-    const last = lastOpened(), index = books.findIndex(book => book.path === last);
+    const index = books.findIndex(book => book.path === start);
     return place(index, Math.floor(index / COLUMNS) - 1);
   });
   const book = books[selected], left = size(book, placeOf(book).progress);
 
-  const [about, setAbout] = useState(false);
-
   useEffect(() => onSelect(book), [book]);
 
   useController(action => {
-    if (about) return;
-    if (action === 'options') setAbout(true);
+    if (idle) return;
     if (action === 'left') setPlace(place(selected - 1, top));
     if (action === 'right') setPlace(place(selected + 1, top));
     if (action === 'up' && selected >= COLUMNS) setPlace(place(selected - COLUMNS, top));
@@ -96,21 +96,72 @@ export function Shelf({books, onSelect, onOpen}) {
 
   return (
     <>
-      <View className="absolute inset-x-[51px] top-[12px] h-[100px] justify-end gap-1">
-        <Text className={`font-literata text-light line-clamp-2 ${book.title.length <= 40 ? 'text-[42px]' : 'text-2xl'}`}>{book.title}</Text>
+      <View className="absolute left-[51px] right-[440px] top-[12px] h-[100px] justify-end gap-1">
+        <Text className={`font-literata text-light line-clamp-2 ${book.title.length <= 32 ? 'text-[42px]' : 'text-2xl'}`}>{book.title}</Text>
         <View className="flex-row items-center gap-3">
-          {!!book.author && <Text className="font-atkinson text-[19px] text-light/[.72]">{book.author}</Text>}
-          {!!left && <Text className="font-atkinson text-[19px] text-light/[.72]">{left}</Text>}
-          {book.text && <Mark>Text</Mark>}
-          {book.sound && <Mark>Audio</Mark>}
-          <View className="flex-1" />
-          <Text className="font-atkinson text-[19px] text-light/[.72]">Options: about Shelf</Text>
+          {!!book.author && <Dim>{book.author}</Dim>}
+          {!!left && <Dim>{left}</Dim>}
+          {book.text && book.sound && <Mark>Audio</Mark>}
         </View>
       </View>
       <View className="absolute inset-x-[51px] top-[120px] bottom-0 overflow-hidden">
         {Array.from({length: shown}, (_, index) => first + index).map(row => (
           <Row key={row} books={books} row={row} place={row - top} selected={row === Math.floor(selected / COLUMNS) ? selected % COLUMNS : -1} />
         ))}
+      </View>
+    </>
+  );
+}
+
+const KINDS = [
+  {name: 'Books', holds: book => book.text, files: 'An .epub file, with or without its sound,'},
+  {name: 'Audiobooks', holds: book => !book.text, files: 'An .m4b, .m4a or .mp3 file, or a folder of them,'},
+];
+
+/** Every book, with the ones to read and the ones to listen to apart. L2 and R2 change between them. */
+export function Shelf({books, onSelect, onOpen}) {
+  const kinds = useMemo(() => KINDS.map(({holds}) => books.filter(holds)), [books]);
+  const [kind, setKind] = useState(() => {
+    const last = lastOpened(), opened = kinds.findIndex(books => books.some(({path}) => path === last));
+    return Math.max(opened < 0 ? kinds.findIndex(books => books.length) : opened, 0);
+  });
+  const [about, setAbout] = useState(false);
+  const starts = useRef([]); // the book each grid was on
+
+  useController(action => {
+    if (about) return;
+    if (action === 'options') setAbout(true);
+    if (action === 'l2') setKind(0);
+    if (action === 'r2') setKind(1);
+  });
+
+  const select = book => {
+    starts.current[kind] = book.path;
+    onSelect(book);
+  };
+
+  return (
+    <>
+      {kinds[kind].length ? (
+        <Grid key={kind} books={kinds[kind]} start={starts.current[kind] ?? lastOpened()} idle={about}
+          onSelect={select} onOpen={onOpen} />
+      ) : (
+        <>
+          <Text className="font-literata text-[42px] text-light">Nothing here yet</Text>
+          <Dim>{`${KINDS[kind].files} goes in the folder called shelf of any drive.`}</Dim>
+        </>
+      )}
+      <View className="absolute right-[51px] top-[18px] items-end gap-4">
+        <View className="flex-row items-center gap-3">
+          <Dim>L2</Dim>
+          {KINDS.map(({name}, index) => (
+            <View key={name} className={`px-5 py-2 rounded-full ${index === kind ? 'bg-copper' : 'bg-light/[.28]'}`}>
+              <Text className={`font-atkinson text-[22px] ${index === kind ? 'text-ink' : 'text-light'}`}>{name}</Text>
+            </View>
+          ))}
+          <Dim>R2</Dim>
+        </View>
+        <Dim>Options: about Shelf</Dim>
       </View>
       {about && <About onClose={() => setAbout(false)} />}
     </>

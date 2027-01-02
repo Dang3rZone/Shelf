@@ -64,32 +64,32 @@ Sizes here are for 1920x1080. Tailwind classes count on a screen 1280 wide, so d
 - Movement uses springs, and backgrounds crossfade. The framework can't draw drop shadows or animate colours, and only scales things up to 512 px.
 
 ## Dock
-Shelf, Listen, Read and Together, bottom centre, with a copper pill behind the active one and L2 and R2 at its ends. A mode the book can't do is dimmed and skipped. It hides while reading, and any button brings it back for about 2 seconds.
+The shelf has the start of it: Books and Audiobooks, apart, top right, with L2 and R2 at their ends. A book with its sound is a book. The rest comes with #19: Shelf, Listen, Read and Together, bottom centre, with a copper pill behind the active one and L2 and R2 at its ends. A mode the book can't do is dimmed and skipped. It hides while reading, and any button brings it back for about 2 seconds.
 
 ## Screens
-- **Shelf**: a grid of 8 covers by 3 rows, by title, as many as a TV across the room can show. The selected one has a light frame, and its title is on top, always there: 63 px, 36 px in two lines when it's long. Then the author, the time left (or how far you are, without sound) and marks for text and audio. A copper line on the cover shows the progress. The last opened book starts selected.
+- **Shelf**: a grid of 8 covers by 3 rows, by title, as many as a TV across the room can show. The selected one has a light frame, and its title is on top, always there: 63 px, 36 px in two lines when it's long. Then the author, the time left (or how far you are, without sound) and a mark for a book with sound. A copper line on the cover shows the progress. The last opened book starts selected, among the books or the audiobooks.
   - It was one row of big covers at first. Finding a book in it took too long.
   - Covers fit in 180x270 and none is cropped, so an audiobook's square cover is lower. They're drawn at the size they have on screen, because anything else is slow to move.
   - The row above and the one below are ready before they slide in.
   - The room is the cover made tiny, a third as bright and big again. It waits until you stop on a book. The GPU draws it (`<Image layer>`).
   - A book without a cover is a copper one with its title.
-- **Listen**: the cover fits in 450x678 on the left. On the right the book, the chapter at 63 px, and the time left in both. The chapters are spines on a copper shelf, each as wide as it is long. Finished ones are copper, the current one is taller and fills up. With many chapters the gaps shrink before the spines do. Play is much larger than the rest, and Down goes to the chapters, the speed and the sleep timer, each a list over the right side. A book without chapters has one spine and no list of them. The times are those of the book, whatever its speed.
+- **Listen**: the cover fits in 450x678 on the left. On the right the book, the chapter at 63 px, and the time left in both. The chapters are spines on a copper shelf, each as wide as it is long. Finished ones are copper, the current one is taller and fills up. With many chapters the gaps shrink before the spines do. Play is much larger than the rest. The chapters, the speed and the sleep timer show their button of the controller, and each opens a list over the right side. Nothing takes the D-pad from skipping: at first Down went to them, and skipping stopped. A book without chapters has one spine and no list of them. The times are those of the book, whatever its speed.
   - The sleep timer counts while the sound plays, so a pause doesn't use it up. The sound gets quieter over the last 10 seconds.
 - **Read (#12, #14)**: one centred page by default, with text at 52 px, about 62 characters a line. The other sizes are 44, 60 and 72. Two pages is an option, and the choice is remembered.
 - **Together (#18)**: the same page as Read, following the voice. The spoken sentence is at full strength with a 4 px copper underline, the rest at about 38 percent. One slim line shows the play state and the time.
 
-- **About**: Options on the shelf opens it, over the right side: who made Shelf, where to leave a star, and the credits. The PS5 can't open links, so it shows the address. Nothing about it shows while you read or listen.
+- **About**: Options on the shelf opens it, over the right side: who made Shelf, where to leave a star, ask for something or report a bug, and a coffee. The PS5 can't open links, so each address has its QR code. The credits are in the README and the app's `notices` folder. Nothing about it shows while you read or listen.
 
 ## Controls
 | Button | Does |
 | --- | --- |
-| L2, R2 | change mode |
+| L2, R2 | books or audiobooks on the shelf, change mode |
 | L1, R1 | a screen of books on the shelf, change chapter in Listen (L1 goes to the start of this one first, after 3 seconds), turn the page in Read |
 | D-pad | move over the shelf, skip 30 seconds in Listen, turn the page in Read |
-| Down | reach the chapters, the speed and the sleep timer in Listen, where Up goes back to the sound. The speed in Together |
-| Options | about Shelf, on the shelf |
+| Triangle | the chapters in Listen |
+| Options | about Shelf on the shelf, the sleep timer in Listen |
 | Cross | open or play, play from a sentence in Together |
-| Square | one or two pages in Read |
+| Square | the speed in Listen and Together, one or two pages in Read |
 | Circle | go back |
 
 Every control has to be reachable with a controller.
