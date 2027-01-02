@@ -4,7 +4,11 @@ A PS5 app to read ebooks, listen to audiobooks, or do both at once with the spok
 
 Put your books in a folder called `shelf` in `/data`, or at the top of a USB or M.2 drive: `.epub`, `.m4b`, `.m4a` and `.mp3` files. A folder of audio files is one book. An EPUB that comes with its sound is read aloud.
 
-It's at an early stage. [DESIGN.md](DESIGN.md) says where it's going, and [AGENTS.md](AGENTS.md) how to build and install it.
+## Install
+
+Unpack `shelf.zip` from the [latest release](https://github.com/Dang3rZone/Shelf/releases/latest) and copy the `PPSA99817` folder to `/data/homebrew` on the console. The game loader adds its tile. From then on Shelf updates itself: when a new version is out, press Triangle on the shelf.
+
+It's at an early stage. [DESIGN.md](DESIGN.md) says where it's going, and [AGENTS.md](AGENTS.md) how to build it.
 
 ## Made by Dang3rZone
 

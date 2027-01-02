@@ -4,6 +4,7 @@ import {About} from './about.jsx';
 import {useCover} from './library.js';
 import {lastOpened, placeOf} from './places.js';
 import {spoken} from './time.js';
+import {Update, useUpdate} from './update.jsx';
 
 const COLUMNS = 8, ROWS = 3; // on screen
 const PAGE = COLUMNS * ROWS;
@@ -125,12 +126,14 @@ export function Shelf({books, onSelect, onOpen}) {
     const last = lastOpened(), opened = kinds.findIndex(books => books.some(({path}) => path === last));
     return Math.max(opened < 0 ? kinds.findIndex(books => books.length) : opened, 0);
   });
-  const [about, setAbout] = useState(false);
+  const [panel, setPanel] = useState(null);
+  const update = useUpdate();
   const starts = useRef([]); // the book each grid was on
 
   useController(action => {
-    if (about) return;
-    if (action === 'options') setAbout(true);
+    if (panel) return;
+    if (action === 'options') setPanel('about');
+    if (action === 'triangle' && update) setPanel('update');
     if (action === 'l2') setKind(0);
     if (action === 'r2') setKind(1);
   });
@@ -143,7 +146,7 @@ export function Shelf({books, onSelect, onOpen}) {
   return (
     <>
       {kinds[kind].length ? (
-        <Grid key={kind} books={kinds[kind]} start={starts.current[kind] ?? lastOpened()} idle={about}
+        <Grid key={kind} books={kinds[kind]} start={starts.current[kind] ?? lastOpened()} idle={!!panel}
           onSelect={select} onOpen={onOpen} />
       ) : (
         <>
@@ -161,9 +164,11 @@ export function Shelf({books, onSelect, onOpen}) {
           ))}
           <Dim>R2</Dim>
         </View>
-        <Dim>Options: about Shelf</Dim>
+        {update ? <Text className="font-atkinson text-[19px] text-copper">{`Triangle: Shelf ${update.version} is out`}</Text>
+          : <Dim>Options: about Shelf</Dim>}
       </View>
-      {about && <About onClose={() => setAbout(false)} />}
+      {panel === 'about' && <About onClose={() => setPanel(null)} />}
+      {panel === 'update' && <Update update={update} onClose={() => setPanel(null)} />}
     </>
   );
 }
