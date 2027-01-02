@@ -117,11 +117,12 @@ case "${1:-}" in
     # separate Árbol from its audiobook and put them together from the other half, and separate the sample book.
     rm -r "$sandbox/data/shelf" && rm "$sandbox"/download0/*.json
     python3 test/library.py "$sandbox/data/shelf" pairs
-    tree=confirm,wait:2000,triangle,wait:300,down*3,confirm,wait:500,l2,wait:2500,shot:listen,r2,wait:300,shot:read,wait:2500,shot:last
+    echo dev > "$app/assets/version" # the server of the updates has no more of them
+    tree=confirm,wait:2000,triangle,wait:300,down*3,confirm,wait:500,l2,wait:2500,shot:listen,r2,wait:600,shot:read,wait:2500,shot:last,wait:800
     tree+=,l1,wait:300,l2,wait:2000,r2,wait:300,shot:before,wait:800,back
     sample=right,confirm,wait:1000,right*5,wait:300,l2,wait:2000,r2,wait:300,shot:share,wait:800,l2,wait:500,right,wait:300,r2,wait:300,shot:skipped,wait:800,back
     synced=right,confirm,wait:3000,right,wait:1500,l2,wait:500,square,wait:800,l2,wait:2000,r2,wait:300,shot:stayed,wait:800
-    synced+=,right,wait:300,l2,wait:1000,r2,r2,wait:300,shot:together,wait:1000,back
+    synced+=,right,wait:300,l2,wait:1000,r2,r2,wait:600,shot:together,wait:1000,back
     apart=left*2,square,wait:300,r2,wait:500,shot:apart,square,wait:300,shot:joined,l2,wait:300,right,square
     for moment in read last before share skipped stayed together; do
       shown $moment && cp "$sandbox/download0/places.json" "$framework/.build/$moment.json"
