@@ -48,8 +48,8 @@ export function Player({book}) {
   const cover = useCover(book, COVER.width, COVER.height);
   const [speed, setSpeed] = useState(openingPlace(book).speed ?? 1);
   const [volume, setVolume] = useState(1);
-  const {position, duration, paused, error, seek, setPaused, sound} = useSound(book.parts, {
-    length: book.seconds, at: openingPlace(book).at, rate: speed, volume, onEnd: () => setPaused(true),
+  const {position, duration, paused, error, seek, setPaused, toggle, sound} = useSound(book.parts, {
+    length: book.seconds, at: openingPlace(book).at, rate: speed, volume,
   });
   usePlace(book, {progress: soundProgress(position, duration), at: position, speed});
   const [open, setOpen] = useState(null); // the button of the lists on screen
@@ -82,10 +82,7 @@ export function Player({book}) {
     if (action === 'left') seek(position - SKIP);
     if (action === 'right') seek(position + SKIP);
     if (lists[action]) setOpen(action);
-    if (action === 'confirm') {
-      if (duration - position < 1) seek(0);
-      setPaused(!paused);
-    }
+    if (action === 'confirm') toggle();
   });
 
   return (

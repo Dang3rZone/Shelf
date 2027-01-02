@@ -4,7 +4,7 @@ How to work on Shelf, for people and coding agents. Read this first, then DESIGN
 
 Shelf is a PS5 app for ebooks and audiobooks, written in React. The framework is [PS5 React](https://github.com/JVK3R/ps5-react): `shelf.sh` fetches it at a pinned commit into `.ps5-react/`, which git ignores. Its docs are in `.ps5-react/docs/`.
 
-- `app/` is the app: `shelf.jsx` with the shelf, `reader.jsx` with the pages, `look.jsx` with the ways they can look, `player.jsx` with the player, `library.js` that finds the books, `places.js` that keeps your place in them, `update.js` that installs a new version, the Tailwind theme, fonts, the tile's icon in `sce_sys/` and `app.json` (title ID PPSA99817). Everything in `app/notices/` ships with it, so the license of a bundled font goes there.
+- `app/` is the app: `shelf.jsx` with the shelf, `reader.jsx` with the pages, `epub.js` that opens an EPUB and its sound, `look.jsx` with the ways they can look, `player.jsx` with the player, `library.js` that finds the books, `places.js` that keeps your place in them, `update.js` that installs a new version, the Tailwind theme, fonts, the tile's icon in `sce_sys/` and `app.json` (title ID PPSA99817). Everything in `app/notices/` ships with it, so the license of a bundled font goes there.
 - `shelf.sh` holds the framework's commit. Updating it is changing that line.
 - `native/` is our C and C++: `book.c` opens, lays out and draws a book with MuPDF and finds the sentence being read, `shelf.c` and `shelf_audio.c` read what the shelf shows about a book, `book_api.cpp` and `shelf_api.cpp` give it all to JavaScript, and `build.sh` holds MuPDF's commit and builds it.
 - `patches/` holds our changes to the framework, applied to it in name order. DESIGN.md says why each one is there.

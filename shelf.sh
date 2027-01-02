@@ -31,15 +31,21 @@ case "${1:-}" in
   build) run build ;;
   test)
     # First an empty shelf, where the 200 books of test/library.py turn up and the first one goes.
-    # Then the synced book: skip ahead, let the page turn, skip back, and go on to its second sound. The sample book: a
-    # page on and back. The m4b: on and back by chapter, to the last one from the list, and a bookmark there. The mp3, which has none: skip
-    # on, back and on, and pause for a second. The folder: to its second file, back to the first, and on until the third.
-    # Over the books by page, by row and by book. Circle has to go back to the shelf each time and then close the app
-    # before the script reaches quit. Started again, it has to find the last opened book and the place in three of them,
-    # and the m4b starts over once it's finished. The folder stops at the end of its first chapter. The last start ends like a console without power.
+    # Then the synced book: skip ahead, let the page turn, skip back, and go on to its second sound. Pick the sentence
+    # before that and play from it, pick another and go back to the voice, go to the start from the contents, and skip to
+    # the second sound again. Its place and its bookmark come from Shelf 0.3. The sample book: a page on and back. The m4b:
+    # on and back by chapter, to the last one from the list, and a bookmark there. The mp3, which has none: skip on, back
+    # and on, and pause for a second. The folder: to its second file, back to the first, and on until the third. Over the
+    # books by page, by row and by book. Circle has to go back to the shelf each time and then close the app before the
+    # script reaches quit. Started again, it has to find the last opened book and the place in three of them, and the m4b
+    # starts over once it's finished. The folder stops at the end of its first chapter. The last start ends like a console
+    # without power.
     together=confirm,wait:3000,shot:start,right,wait:500,shot:ahead,wait:3500,shot:turned,left,wait:500,shot:behind
-    for _ in 1 2 3 4 5; do together+=,right,wait:200; done
-    together+=,wait:3500,shot:next,right,wait:500,back
+    for _ in {1..5}; do together+=,right,wait:200; done
+    together+=,wait:3500,shot:next,down,wait:200,up,wait:200,up,wait:300,shot:picked,confirm,wait:800,shot:from
+    together+=,down,wait:300,back,wait:300,shot:voice,triangle,wait:300,confirm,wait:500,shot:contents
+    for _ in {1..7}; do together+=,right,wait:200; done
+    together+=,wait:500,back
     read=confirm,wait:3000,shot:first,right,wait:500,shot:second,l1,wait:500,shot:back,right,wait:300,back
     m4b=confirm,wait:3000,shot:chapter1,r1,wait:2000,r1,wait:2000,shot:chapter3,l1,wait:2000,triangle,wait:300,down,confirm,wait:2000,triangle,wait:300,right,confirm,wait:300,shot:marked3,back
     mp3=confirm,wait:3000,right,wait:3000,left,wait:1000,right,confirm,wait:1000,confirm,wait:7000,back
@@ -61,6 +67,8 @@ case "${1:-}" in
     preview empty shot:empty,wait:9000,shot:added,wait:6000,shot:deleted,back back
     rm -r "$sandbox/data/shelf"
     python3 test/library.py "$sandbox/data/shelf"
+    echo '{"books":{"synced.epub":{"progress":1,"number":1,"at":59}},
+      "marks":{"synced.epub":[{"label":"From 0.3","progress":0.9,"number":1,"at":50}]}}' > "$sandbox/download0/places.json"
     preview test "shot:arbol,right*3,$together,wait:2000,shot:returned,left,$read,r2,$m4b,wait:1000,right,$mp3,wait:1000,right,$folder,wait:2000,shot:audiobooks,$along,confirm,wait:500,back,back" back
     sleep=r2,wait:300,right*2,confirm,wait:1000,options,r1,confirm,wait:12000,back
     preview again "shot:again,$sleep,left,wait:2000,shot:places,options,wait:500,shot:about,right,back,confirm,wait:3000,back,l2,wait:300,right*3,confirm,wait:3000,back,r2,wait:300,confirm,wait:3000,right,wait:1000,back,confirm,wait:1000,square,down*4,confirm,wait:7000,back,back" back

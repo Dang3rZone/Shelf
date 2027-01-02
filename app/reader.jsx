@@ -1,9 +1,10 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {BackHandler, Image, Text, useController, View} from '@ps5-react/core';
+import {openEpub} from './epub.js';
 import {Look, PAGE, pageOf, useLook} from './look.jsx';
 import {Ribbon, useMarks} from './marks.jsx';
 import {Choices, speedList} from './panel.jsx';
-import {openingPlace, soundProgress, usePlace} from './places.js';
+import {joinParts, openingPlace, soundProgress, usePlace} from './places.js';
 import {useSound} from './sound.jsx';
 import {learn, secondsFor} from './speed.js';
 import {clock, spoken} from './time.js';
@@ -36,6 +37,26 @@ function linksOn(pages, width) {
   return links;
 }
 
+const chapterOn = (chapters, page) => chapters.findLastIndex(([, , start]) => start <= page);
+
+// What Triangle opens: the contents, in a book that has them, and its bookmarks.
+const listsOf = (chapters, current, go, marks) => chapters.length ? [{
+  name: 'Contents', chosen: Math.max(current, 0), pick: index => go(chapters[index][2]),
+  choices: chapters.map(([title, level, start]) => ({label: '    '.repeat(level) + title, detail: `${start + 1}`})),
+}, marks] : [marks];
+
+// Circle calls `back` while there's something to go back from, before it goes back to the shelf.
+function useBack(something, back) {
+  useEffect(() => {
+    if (!something) return undefined;
+    const listener = BackHandler.addEventListener('hardwareBackPress', () => {
+      back();
+      return true;
+    });
+    return () => listener.remove();
+  });
+}
+
 function Pages({file, opened: {pages, chapters}, opened, look, onLook, onOptions, busy}) {
   const step = look.pages + 1, last = Math.max(pages - 1, 1), {width, height} = pageOf(look);
   // The place is the first word of a page. It stays the same until you turn one, so the text can change around it.
@@ -66,7 +87,7 @@ function Pages({file, opened: {pages, chapters}, opened, look, onLook, onOptions
   const progress = Math.min(page + step - 1, last) / last;
   usePlace(file, {progress, chapter: place.chapter, word: place.word});
 
-  const current = chapters.findLastIndex(([, , start]) => start <= page), [title, level] = chapters[current] ?? [file.title, 0];
+  const current = chapterOn(chapters, page), [title, level] = chapters[current] ?? [file.title, 0];
   const end = chapters.slice(current + 1).find(([, other, start]) => other <= level && start > page)?.[2] ?? pages;
 
   const show = place => {
@@ -77,10 +98,6 @@ function Pages({file, opened: {pages, chapters}, opened, look, onLook, onOptions
 
   const marks = useMarks(file, {here: {label: title, progress, chapter: place.chapter, word: place.word}, detail: percent, go: show});
   const marked = useMemo(() => marks.marks.map(({chapter, word}) => book.find(chapter, word)), [marks.marks, opened]);
-  const contents = {
-    name: 'Contents', chosen: Math.max(current, 0), pick: index => turn(chapters[index][2]),
-    choices: chapters.map(([title, level, start]) => ({label: '    '.repeat(level) + title, detail: `${start + 1}`})),
-  };
 
   useController(action => {
     if (open || busy) return;
@@ -103,16 +120,10 @@ function Pages({file, opened: {pages, chapters}, opened, look, onLook, onOptions
     if (action === 'options') onOptions();
   });
 
-  // Circle goes back to the link before it goes back to the shelf.
-  useEffect(() => {
-    if (!before.length) return undefined;
-    const listener = BackHandler.addEventListener('hardwareBackPress', () => {
-      show(before.at(-1));
-      setBefore(before.slice(0, -1));
-      return true;
-    });
-    return () => listener.remove();
-  }, [before]);
+  useBack(before.length && !open && !busy, () => {
+    show(before.at(-1));
+    setBefore(before.slice(0, -1));
+  });
 
   const chapterLeft = secondsFor((end - page) * usual), bookLeft = secondsFor((pages - page) * usual);
   const buttons = [
@@ -131,41 +142,56 @@ function Pages({file, opened: {pages, chapters}, opened, look, onLook, onOptions
       </View>
       <Line left={[title, `${page + 1} of ${pages}`, chapterLeft && `${spoken(chapterLeft)} left in the chapter`,
         bookLeft && `${spoken(bookLeft)} in the book`].filter(Boolean).join('    ')} right={buttons.filter(Boolean).join('    ')} />
-      {open && <Choices lists={chapters.length ? [contents, marks] : [marks]} onClose={() => setOpen(false)} />}
+      {open && <Choices lists={listsOf(chapters, current, turn, marks)} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
-// The page follows the voice.
-function Together({file, opened, number, at, onSound, onOptions, busy}) {
-  const {pages, sounds} = opened;
-  const source = useMemo(() => book.sound(number), [number]);
-  const [speed, setSpeed] = useState(openingPlace(file).speed ?? 1);
-  const {position, duration, paused, error, seek, setPaused, sound} = useSound([{path: source, start: 0}], {
-    at, rate: speed, progressUpdateInterval: 100, onEnd: () => number + 1 < sounds && onSound(number + 1, 0),
+// The page follows the voice, until you pick a sentence.
+function Together({file, opened, onOptions, busy}) {
+  const {parts, chapters, sentences, heard, said, saidOn} = opened;
+  const [start] = useState(() => {
+    joinParts(file, parts);
+    return openingPlace(file);
   });
-  const [sentence, page] = book.follow(number, position);
-  const progress = number === sounds - 1 && soundProgress(position, duration) === 1 ? 1 : page / pages;
-  usePlace(file, {progress, number, at: position, speed});
-  const image = useMemo(() => book.draw(page, sentence, 0), [page, sentence, opened]);
-  const title = opened.chapters.findLast(([, , start]) => start <= page)?.[0] ?? file.title;
+  const [speed, setSpeed] = useState(start.speed ?? 1);
+  const {part, position, duration, paused, error, seek, setPaused, toggle, sound} = useSound(parts, {
+    length: opened.seconds, at: start.at, rate: speed, progressUpdateInterval: 100,
+  });
+  const progress = soundProgress(position, duration);
+  usePlace(file, {progress, at: position, speed});
 
-  const [open, setOpen] = useState(null); // the button of the list on screen
-  const marks = useMarks(file, {
-    here: {label: title, progress, number, at: position}, detail: percent,
-    go: mark => mark.number === number ? seek(mark.at) : onSound(mark.number, mark.at),
-  });
-  const marked = useMemo(() => marks.marks.map(({number, at}) => book.follow(number, at)[1]), [marks.marks, opened]);
-  const lists = {square: speedList(speed, setSpeed), triangle: marks};
+  const [picked, setPicked] = useState(null); // a sentence
+  const [sentence, page] = picked === null ? heard(position, part) : [picked, heard(said(picked))[1]];
+  const image = useMemo(() => book.draw(page, sentence, 0), [page, sentence, opened]);
+  const current = chapterOn(chapters, page), title = chapters[current]?.[0] ?? file.title;
+
+  const go = at => {
+    setPicked(null);
+    seek(at);
+  };
+  const [open, setOpen] = useState(null); // the button of the lists on screen
+  const marks = useMarks(file, {here: {label: title, progress, at: position}, detail: percent, go: ({at}) => go(at)});
+  const marked = useMemo(() => marks.marks.map(({at}) => heard(at)[1]), [marks.marks, opened]);
+  const lists = {
+    square: [speedList(speed, setSpeed)],
+    triangle: listsOf(chapters, current, page => go(saidOn(page)), marks),
+  };
 
   useController(action => {
     if (open || busy) return;
-    if (action === 'confirm') setPaused(!paused);
-    if (action === 'left') seek(position - SKIP);
-    if (action === 'right') seek(position + SKIP);
+    if (action === 'confirm' && picked === null) toggle();
+    if (action === 'confirm' && picked !== null) {
+      go(said(picked));
+      setPaused(false);
+    }
+    if (action === 'up' || action === 'down') setPicked(Math.max(Math.min(sentence + (action === 'up' ? -1 : 1), sentences - 1), 0));
+    if (action === 'left') go(position - SKIP);
+    if (action === 'right') go(position + SKIP);
     if (lists[action]) setOpen(action);
     if (action === 'options') onOptions();
   });
+  useBack(picked !== null && !open && !busy, () => setPicked(null));
 
   return (
     <>
@@ -175,8 +201,9 @@ function Together({file, opened, number, at, onSound, onOptions, busy}) {
         {marked.includes(page) && <PageRibbon width={PAGE.width} />}
       </View>
       <Line left={`${error || (paused ? 'Paused' : 'Playing')} ${clock(position)} / ${clock(duration)}    ${title}`}
-        right="Cross: pause    Triangle: bookmarks    Square: speed    Options: text" />
-      {open && <Choices lists={[lists[open]]} onClose={() => setOpen(null)} />}
+        right={picked === null ? 'Cross: pause    Down: pick a sentence    Triangle: contents    Square: speed    Options: text'
+          : 'Cross: play from this sentence    Circle: back to the voice'} />
+      {open && <Choices lists={lists[open]} onClose={() => setOpen(null)} />}
     </>
   );
 }
@@ -185,23 +212,14 @@ function Together({file, opened, number, at, onSound, onOptions, busy}) {
 export function Reader({file}) {
   const [look, setLook] = useLook();
   const [choosing, setChoosing] = useState(false);
-  const [{number, at}, setSound] = useState(() => ({number: 0, ...openingPlace(file)})); // for a book with its sound
   const shown = file.sound ? {...look, pages: 0} : look; // which has one page at a time
-  const opened = useMemo(() => {
-    try {
-      return book.open(file.path, pageOf(shown));
-    } catch ({message}) {
-      return {error: message};
-    }
-  }, [file, look]);
+  const opened = useMemo(() => openEpub(file, pageOf(shown)), [file, look]);
 
   if (opened.error) return <Text className="font-literata text-2xl text-light">{opened.error}</Text>;
   const shared = {file, opened, busy: choosing, onOptions: () => setChoosing(true)};
   return (
     <>
-      {opened.sounds ? (
-        <Together key={`${number} ${at}`} {...shared} number={number} at={at} onSound={(number, at) => setSound({number, at})} />
-      ) : <Pages {...shared} look={shown} onLook={setLook} />}
+      {opened.parts.length ? <Together {...shared} /> : <Pages {...shared} look={shown} onLook={setLook} />}
       {choosing && <Look look={shown} onePage={file.sound} onChange={setLook} onClose={() => setChoosing(false)} />}
     </>
   );

@@ -25,7 +25,7 @@ jobs:
       - uses: actions/cache@v5
         with:
           path: .ps5-react/.deps
-          key: deps-${{ hashFiles('shelf.sh', 'native/build.sh') }}
+          key: deps-${{ hashFiles('shelf.sh', 'native/build.sh', 'native/mupdf.patch', 'patches/*') }}
       - run: xvfb-run -a -s "-screen 0 1920x1080x24" ./shelf.sh test
       - if: github.ref_type == 'tag'
         run: echo "${GITHUB_REF_NAME#v}" > app/assets/version

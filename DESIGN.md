@@ -7,7 +7,7 @@ Shelf reads ebooks, plays audiobooks, or does both at once with the spoken sente
 
 - It's a native app, because the PS5 browser can't play audio files and sound from a payload can't be heard.
 - MuPDF lays out and draws the books and FFmpeg plays the audio. The app shows what they give it and never lays out book text itself.
-- PS5 React is only the shell. #4 decides if Shelf stays on it.
+- PS5 React is only the shell.
 - Circle goes back. On the shelf it closes Shelf.
 
 ## Finding books
@@ -21,7 +21,7 @@ Shelf reads ebooks, plays audiobooks, or does both at once with the spoken sente
 - `/download0/places.json` has the last opened book and the place in each one. An update of Shelf leaves it alone.
 - It's saved every 5 seconds while a book is open and when you leave it, in a new file that then takes the old one's name, so a console without power loses 5 seconds and never the file.
 - A book is known by its name in the `shelf` folder, without the drive. It keeps its place on another USB port, and copies on several drives share it.
-- Sound keeps its second. Text keeps the first word of the page, by its number in its file of the book, because the pages change with the size of the text. Changing the look and back leaves you on the same page.
+- Sound keeps its second, counted from the start of the first file when there are several. Text keeps the first word of the page, by its number in its file of the book, because the pages change with the size of the text. Changing the look and back leaves you on the same page.
 - Bookmarks are in the same file and keep the same things.
 - How the pages look and how fast you read are in files of their own, for all the books.
 - A book is finished on its last page or with less than 10 seconds of sound left, and then starts again when you open it.
@@ -53,7 +53,9 @@ Shelf reads ebooks, plays audiobooks, or does both at once with the spoken sente
 - A book with sound is an EPUB 3 with Media Overlays: a file per chapter says which element is read when.
 - MuPDF already knows where each word of an element is, so the highlight needs no text search and a repeated sentence is never mixed up. It keeps that to itself, so `native/book.c` uses its private headers, which fit only the commit in `native/build.sh`.
 - The timings say nothing about pages. A sentence that goes on to the next page turns it by how many of its letters come before.
-- Its audio files are copied out of the book to `/download0` one at a time, because they can be compressed in there. The console gives the app 256 MB there (`downloadDataSize`), and no `/temp0`. A file is copied at once, so a big one holds the screen for a moment.
+- Its audio files play one after another as one sound. They play from their place inside the book: `patches/sound-in-book.patch` lets the player open a part of a file, with FFmpeg's `subfile`, and `native/mupdf.patch` says where the part is.
+- One that's compressed in there can't be played that way, so it's copied to `/download0`, one at a time. The console gives the app 256 MB there (`downloadDataSize`), and no `/temp0`. A file is copied at once, so a big one holds the screen for a moment.
+- The voice goes on while you pick a sentence, and the page stays with the one you picked until you play it or go back.
 - A new sentence draws the page again. Between sentences the last one stays lit.
 
 ## Look
@@ -91,7 +93,7 @@ The shelf has the start of it: Books and Audiobooks, apart, top right, with L2 a
   - The time left needs five pages to know how fast you read. A page that took longer than 5 letters a second was left open, and one faster than 60 was skipped, so they don't count. It goes by the size of the text around the page, not of every chapter.
   - Triangle opens the contents, and Right from there the bookmarks. Listen has its chapters and bookmarks the same way. A copper ribbon hangs on a page with a bookmark, and over its place on the chapters in Listen.
   - Down goes along the links of the page, each in a copper frame, and Cross follows one. Circle then goes back to it before it goes back to the shelf.
-- **Together (#18)**: the same page as Read, always one, following the voice. The spoken sentence is at full strength with a 4 px copper underline, the rest at about 38 percent. One slim line shows the play state and the time.
+- **Together**: the same page as Read, always one, following the voice. The spoken sentence is at full strength with a 4 px copper underline, the rest at about 38 percent. One slim line shows the play state and the time. Up and Down pick another sentence, on other pages too, which then is the lit one. Cross plays from it, and Circle goes back to the voice.
 
 - **About**: Options on the shelf opens it, over the right side: who made Shelf, where to leave a star, ask for something or report a bug, and a coffee. The PS5 can't open links, so each address has its QR code. The credits are in the README and the app's `notices` folder. Nothing about it shows while you read or listen.
 
@@ -100,10 +102,10 @@ The shelf has the start of it: Books and Audiobooks, apart, top right, with L2 a
 | --- | --- |
 | L2, R2 | books or audiobooks on the shelf, change mode |
 | L1, R1 | a screen of books on the shelf, change chapter in Listen (L1 goes to the start of this one first, after 3 seconds), turn the page in Read |
-| D-pad | move over the shelf, skip 30 seconds in Listen, turn the page in Read, up and down for its links |
+| D-pad | move over the shelf, skip 30 seconds in Listen, turn the page in Read, up and down for its links, skip 10 seconds in Together, up and down for its sentences |
 | Triangle | chapters and bookmarks in a book, a newer release on the shelf |
 | Options | about Shelf on the shelf, the sleep timer in Listen, how the pages look in Read |
-| Cross | open or play, follow a link in Read, play from a sentence in Together |
+| Cross | open or play, follow a link in Read, play from the sentence you picked in Together |
 | Square | the speed in Listen and Together, one or two pages in Read |
 | Circle | go back |
 

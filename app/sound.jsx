@@ -1,11 +1,12 @@
-import {useRef, useState} from 'react';
+import {useMemo, useRef, useState} from 'react';
 import {Video} from '@ps5-react/core';
 
 /**
  * Plays files one after another, as if they were one, while `sound` is on screen. `parts` are [{path, start}], and
- * `length` is how long they are together, which a single file says by itself. It starts `at` seconds. Other props go to the framework's Video.
+ * `length` is how long they are together, which a single file says by itself. It starts `at` seconds and pauses at the end.
+ * `part` is the one that plays. Other props go to the framework's Video.
  */
-export function useSound(parts, {length = 0, at = 0, onEnd, ...props}) {
+export function useSound(parts, {length = 0, at = 0, ...props}) {
   const audio = useRef(null);
   const [paused, setPaused] = useState(false);
   const locate = position => {
@@ -14,7 +15,8 @@ export function useSound(parts, {length = 0, at = 0, onEnd, ...props}) {
   };
   const [{part, from, position, duration}, setPlace] = useState(() => ({...locate(at), duration: length}));
   const [error, setError] = useState('');
-  const {path, start} = parts[part];
+  const {start} = parts[part];
+  const source = useMemo(() => parts[part].path, [part]); // once, because it can be a copy out of a book
 
   const seek = seconds => {
     if (!duration) return;
@@ -26,7 +28,13 @@ export function useSound(parts, {length = 0, at = 0, onEnd, ...props}) {
   const playNext = () => {
     if (parts[part + 1]) return setPlace({...locate(parts[part + 1].start), duration});
     setPlace({part, from, position: duration, duration});
-    onEnd?.();
+    setPaused(true);
+  };
+
+  // At the end it starts again.
+  const toggle = () => {
+    if (duration - position < 1) seek(0);
+    setPaused(!paused);
   };
 
   // The player tells an old time while it skips, and its last one after its end, when the next part is on.
@@ -38,8 +46,8 @@ export function useSound(parts, {length = 0, at = 0, onEnd, ...props}) {
   };
 
   return {
-    position, duration, paused, error, seek, setPaused,
-    sound: <Video key={path} ref={audio} source={path} startTime={from} paused={paused} className="w-px h-px"
+    part, position, duration, paused, error, seek, setPaused, toggle,
+    sound: <Video key={part} ref={audio} source={source} startTime={from} paused={paused} className="w-px h-px"
       onProgress={move} onEnd={playNext} onError={event => setError(event.error)} {...props} />,
   };
 }

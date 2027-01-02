@@ -28,6 +28,13 @@ export function setMarks(book, marks) {
 /** The place as {progress, ...}, from 0 to 1 and what its screen kept with it. */
 export const placeOf = book => places.books[keyOf(book)] ?? {progress: 0};
 
+/** Shelf 0.3 kept a place in the sound of an EPUB by the number of its file. Now `parts` count as one. */
+export function joinParts(book, parts) {
+  const join = ({number, ...place}) => number === undefined ? place : {...place, at: place.at + (parts[number]?.start ?? 0)};
+  places.books[keyOf(book)] = join(placeOf(book));
+  places.marks[keyOf(book)] = marksOf(book).map(join);
+}
+
 /** The place to open a book at: a finished one starts again, at the speed it had. */
 export const openingPlace = book => placeOf(book).progress < 1 ? placeOf(book) : {progress: 0, speed: placeOf(book).speed};
 
