@@ -41,7 +41,7 @@ case "${1:-}" in
     for _ in 1 2 3 4 5; do together+=,right,wait:200; done
     together+=,wait:3500,shot:next,right,wait:500,back
     read=confirm,wait:3000,shot:first,right,wait:500,shot:second,l1,wait:500,shot:back,right,wait:300,back
-    m4b=confirm,wait:3000,shot:chapter1,r1,wait:2000,r1,wait:2000,shot:chapter3,l1,wait:2000,triangle,wait:300,down,confirm,wait:2000,triangle,wait:300,right,confirm,wait:300,back
+    m4b=confirm,wait:3000,shot:chapter1,r1,wait:2000,r1,wait:2000,shot:chapter3,l1,wait:2000,triangle,wait:300,down,confirm,wait:2000,triangle,wait:300,right,confirm,wait:300,shot:marked3,back
     mp3=confirm,wait:3000,right,wait:3000,left,wait:1000,right,confirm,wait:1000,confirm,wait:7000,back
     folder=confirm,wait:3000,r1,wait:2000,left,wait:2000,r1,wait:12000,back
     along=l2,wait:300,r1,down,wait:2000,shot:held,left*5,wait:2000,shot:back-a-row,down*25,right*4,wait:2000,shot:end,l1,wait:2000,shot:page-up,right
@@ -73,7 +73,7 @@ case "${1:-}" in
     link=confirm,wait:2000,shot:normal,down,wait:300,shot:link,confirm,wait:1000,shot:followed,back,wait:500,shot:unfollowed
     look=options,wait:300,right*2,down*3,right*2,wait:500,back,wait:300,square,wait:800,shot:dark
     marks=triangle,wait:300,down*3,confirm,wait:800,triangle,wait:300,right,confirm,wait:300,triangle,wait:300,right,down*2,square,wait:300,confirm
-    preview read "l2,wait:300,$link,wait:13000,right,wait:500,shot:known,right*3,triangle,wait:300,right,confirm,wait:300,$look,$marks,wait:800,back,back" back
+    preview read "l2,wait:300,$link,wait:13000,right,wait:500,shot:known,right*3,triangle,wait:300,right,confirm,wait:300,shot:marked,$look,$marks,wait:800,back,back" back
     clang -Wall -Wextra -Werror -I "$framework"/.deps/mupdf/include -I "$framework"/.deps/mupdf/source/html test/read.c \
       "$framework"/.deps/mupdf/build/linux/libmupdf{,-third}.a -lm -o "$framework/.build/read"
     "$framework/.build/read" "$sandbox/data/shelf/tree.EPUB" app/assets > "$framework/.build/read.txt"

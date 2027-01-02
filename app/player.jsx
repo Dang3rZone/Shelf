@@ -3,7 +3,7 @@ import {Image, Text, tw, useController, View} from '@ps5-react/core';
 import {Icon} from './icon.jsx';
 import {useCover} from './library.js';
 import {Button, Choices, speedList} from './panel.jsx';
-import {useMarks} from './marks.js';
+import {Ribbon, useMarks} from './marks.jsx';
 import {openingPlace, soundProgress, usePlace} from './places.js';
 import {useSleep} from './sleep.js';
 import {useSound} from './sound.jsx';
@@ -13,9 +13,10 @@ const SKIP = 30;
 const BACK_TO_START = 3; // seconds into a chapter until L1 goes to its start and not to the one before
 const COVER = tw`w-[300px] h-[452px]`; // 450x678 on a screen 1920 wide
 const SHELF = tw`w-[816px] h-[72px]`; // where the chapters stand
+const {width: RIBBON} = tw`w-[36px]`;
 
-// The chapters as spines on a shelf, each as wide as it's long.
-function Spines({chapters, current, position, duration}) {
+// The chapters as spines on a shelf, each as wide as it's long, with a ribbon over each bookmark.
+function Spines({chapters, marks, current, position, duration}) {
   const gap = Math.min(SHELF.width / 136, SHELF.width / chapters.length / 4);
   const room = SHELF.width - gap * (chapters.length - 1);
 
@@ -33,6 +34,10 @@ function Spines({chapters, current, position, duration}) {
         })}
       </View>
       <View className="h-[3px] bg-copper" />
+      {marks.map(({at}) => {
+        const chapter = Math.max(chapters.findLastIndex(({start}) => start <= at), 0);
+        return <View key={at} className="absolute top-[-44px]" style={{left: gap * chapter + room * at / duration - RIBBON / 2}}><Ribbon /></View>;
+      })}
     </View>
   );
 }
@@ -95,7 +100,7 @@ export function Player({book}) {
           {error || (chapters.length > 1 ? `${spoken(end - position)} left in the chapter    ` : '') + `${spoken(duration - position)} left in the book`}
         </Dim>
         <View className="flex-1" />
-        {duration > 0 && <Spines chapters={chapters} current={current} position={position} duration={duration} />}
+        {duration > 0 && <Spines chapters={chapters} marks={marks.marks} current={current} position={position} duration={duration} />}
         <View className="flex-row justify-between">
           <Dim>{clock(position)}</Dim>
           <Dim>{clock(duration)}</Dim>

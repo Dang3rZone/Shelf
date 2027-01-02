@@ -1,7 +1,7 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {BackHandler, Image, Text, useController, View} from '@ps5-react/core';
 import {Look, PAGE, pageOf, useLook} from './look.jsx';
-import {useMarks} from './marks.js';
+import {Ribbon, useMarks} from './marks.jsx';
 import {Choices, speedList} from './panel.jsx';
 import {openingPlace, soundProgress, usePlace} from './places.js';
 import {useSound} from './sound.jsx';
@@ -20,6 +20,9 @@ const Line = ({left, right}) => (
 );
 
 const percent = ({progress}) => `${Math.round(progress * 100)}%`;
+
+// On the top right of a page that's `width` wide.
+const PageRibbon = ({left = 0, width}) => <View className="absolute top-0" style={{left: left + width * 0.94}}><Ribbon /></View>;
 
 // The links of the pages on screen, {uri, parts: [[left, top, width, height]]} each.
 function linksOn(pages, width) {
@@ -73,6 +76,7 @@ function Pages({file, opened: {pages, chapters}, opened, look, onLook, onOptions
   const turn = next => next >= 0 && next < pages && show(at(next));
 
   const marks = useMarks(file, {here: {label: title, progress, chapter: place.chapter, word: place.word}, detail: percent, go: show});
+  const marked = useMemo(() => marks.marks.map(({chapter, word}) => book.find(chapter, word)), [marks.marks, opened]);
   const contents = {
     name: 'Contents', chosen: Math.max(current, 0), pick: index => turn(chapters[index][2]),
     choices: chapters.map(([title, level, start]) => ({label: '    '.repeat(level) + title, detail: `${start + 1}`})),
@@ -120,6 +124,7 @@ function Pages({file, opened: {pages, chapters}, opened, look, onLook, onOptions
     <>
       <View className="flex-row justify-between" style={PAGE}>
         {images.map(image => <Image key={image} imageName={image} style={{width, height}} />)}
+        {shown.map((page, side) => marked.includes(page) && <PageRibbon key={page} left={side * (PAGE.width - width)} width={width} />)}
         {links[picked]?.parts.map(([left, top, width, height]) => (
           <View key={`${left} ${top}`} className="absolute border-2 border-copper rounded" style={{left, top, width, height}} />
         ))}
@@ -146,13 +151,12 @@ function Together({file, opened, number, at, onSound, onOptions, busy}) {
   const title = opened.chapters.findLast(([, , start]) => start <= page)?.[0] ?? file.title;
 
   const [open, setOpen] = useState(null); // the button of the list on screen
-  const lists = {
-    square: speedList(speed, setSpeed),
-    triangle: useMarks(file, {
-      here: {label: title, progress, number, at: position}, detail: percent,
-      go: mark => mark.number === number ? seek(mark.at) : onSound(mark.number, mark.at),
-    }),
-  };
+  const marks = useMarks(file, {
+    here: {label: title, progress, number, at: position}, detail: percent,
+    go: mark => mark.number === number ? seek(mark.at) : onSound(mark.number, mark.at),
+  });
+  const marked = useMemo(() => marks.marks.map(({number, at}) => book.follow(number, at)[1]), [marks.marks, opened]);
+  const lists = {square: speedList(speed, setSpeed), triangle: marks};
 
   useController(action => {
     if (open || busy) return;
@@ -166,7 +170,10 @@ function Together({file, opened, number, at, onSound, onOptions, busy}) {
   return (
     <>
       {sound}
-      <Image imageName={image} style={PAGE} />
+      <View style={PAGE}>
+        <Image imageName={image} style={PAGE} />
+        {marked.includes(page) && <PageRibbon width={PAGE.width} />}
+      </View>
       <Line left={`${error || (paused ? 'Paused' : 'Playing')} ${clock(position)} / ${clock(duration)}    ${title}`}
         right="Cross: pause    Triangle: bookmarks    Square: speed    Options: text" />
       {open && <Choices lists={[lists[open]]} onClose={() => setOpen(null)} />}

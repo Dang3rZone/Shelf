@@ -57,7 +57,7 @@ def screen(name):
     return lambda x, y: data[54 + ((1079 - y) * 1920 + x) * 3:][:3][::-1].hex().upper()
 
 
-normal, link, followed, unfollowed, known, dark = map(screen, ("normal", "link", "followed", "unfollowed", "known", "dark"))
+normal, link, followed, unfollowed, known, marked, dark = map(screen, ("normal", "link", "followed", "unfollowed", "known", "marked", "dark"))
 LEFT, TOP = 102, next(y for y in range(200) if normal(110, y) == "EAE4D9")
 LIGHT, DARK, COPPER = "EAE4D9", "1B1D1F", "C8793A"
 def same(one, other): return all(one(x, y) == other(x, y) for x in range(LEFT, LEFT + 1716, 7) for y in range(TOP, TOP + 960, 7))
@@ -67,6 +67,11 @@ left, top, right, bottom = map(int, ways[0]["K"][0][2:])  # the first link, on t
 frame = [(LEFT + (left + right) // 2, TOP + top + 1), (LEFT + left + 1, TOP + (top + bottom) // 2)]
 assert [link(*place) for place in frame] == [COPPER, COPPER] and COPPER not in [normal(*place) for place in frame], "the link isn't framed"
 assert not same(followed, normal) and same(unfollowed, normal), "the link doesn't go there and back"
+def ribbon(pixel, left, width): return pixel(LEFT + left + int(width * 0.94) + 27, TOP + 10) == COPPER
+assert ribbon(marked, 0, 1716) and not ribbon(known, 0, 1716), "the ribbon isn't on the page with the bookmark"
+assert ways[7]["W"][:3] == ["846", "960", "46.8"]  # the way of the two dark pages, where the marked one can be on either side
+side = int(ways[7]["F"][4][1]) % 2
+assert ribbon(dark, side * 870, 846) and not ribbon(dark, (1 - side) * 870, 846), "the ribbon isn't on the right one of two pages"
 assert [dark(x, TOP + 5) for x in (LEFT + 5, LEFT + 840, LEFT + 875, LEFT + 1710)] == [DARK] * 4, "two dark pages aren't there"
 assert dark(LEFT + 858, TOP + 5) != DARK, "nothing between the two pages"
 def written(pixel): return sum(pixel(x, y) != pixel(5, 5) for x in range(LEFT, 1000) for y in range(TOP + 970, 1075))

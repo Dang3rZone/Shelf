@@ -89,7 +89,7 @@ The shelf has the start of it: Books and Audiobooks, apart, top right, with L2 a
 - **Read**: one centred page of 1716x960 by default, with text at 52 px, about 62 characters a line. The other sizes are 44, 60 and 72. Two pages is an option, with text at 65 percent of that size. Serif or sans, three margins, and three colours. What you choose is for every book.
   - Under the page one line says the chapter, the page, the time left and what the buttons do.
   - The time left needs five pages to know how fast you read. A page that took longer than 5 letters a second was left open, and one faster than 60 was skipped, so they don't count. It goes by the size of the text around the page, not of every chapter.
-  - Triangle opens the contents, and Right from there the bookmarks. Listen has its chapters and bookmarks the same way.
+  - Triangle opens the contents, and Right from there the bookmarks. Listen has its chapters and bookmarks the same way. A copper ribbon hangs on a page with a bookmark, and over its place on the chapters in Listen.
   - Down goes along the links of the page, each in a copper frame, and Cross follows one. Circle then goes back to it before it goes back to the shelf.
 - **Together (#18)**: the same page as Read, always one, following the voice. The spoken sentence is at full strength with a 4 px copper underline, the rest at about 38 percent. One slim line shows the play state and the time.
 

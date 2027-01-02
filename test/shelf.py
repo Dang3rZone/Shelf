@@ -56,6 +56,10 @@ def copper(name):
 # Chapters of 10, 30 and 20 seconds with gaps at 16 and 66, 3 seconds into the first and 2 into the third.
 assert copper("chapter1")[:4] == [0, 1, 2, 3] and len(copper("chapter1")) < 9, copper("chapter1")
 assert copper("chapter3")[:65] == [part for part in range(66) if part != 16] and 66 < len(copper("chapter3")) < 75, copper("chapter3")
+marked = screen("marked3")
+line = max(y for y in range(600, 900) if marked(601, y) == marked(1820, y) == COPPER)
+ribbons = [x for x in range(600, 1824) if marked(x, line - 160) == COPPER]  # over the third chapter, 2 or 3 seconds into it
+assert ribbons and 1440 < (ribbons[0] + ribbons[-1]) / 2 < 1540, ribbons
 empty = screen("empty")
 assert any(empty(x, y) == LIGHT for x in range(600, 1320) for y in range(400, 680)), "an empty shelf says nothing"
 assert screen("arbol")(90, 200) == COPPER, "a book without a cover isn't a copper box"
