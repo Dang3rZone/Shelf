@@ -32,7 +32,7 @@ case "${1:-}" in
   test)
     # First an empty shelf, where the 200 books of test/library.py turn up and the first one goes.
     # Then the synced book: skip ahead, let the page turn, skip back, and go on to its second sound. The sample book: a
-    # page on and back. The m4b: on and back by chapter, and to the last one from the list. The mp3, which has none: skip
+    # page on and back. The m4b: on and back by chapter, to the last one from the list, and a bookmark there. The mp3, which has none: skip
     # on, back and on, and pause for a second. The folder: to its second file, back to the first, and on until the third.
     # Over the books by page, by row and by book. Circle has to go back to the shelf each time and then close the app
     # before the script reaches quit. Started again, it has to find the last opened book and the place in three of them,
@@ -41,7 +41,7 @@ case "${1:-}" in
     for _ in 1 2 3 4 5; do together+=,right,wait:200; done
     together+=,wait:3500,shot:next,right,wait:500,back
     read=confirm,wait:3000,shot:first,right,wait:500,shot:second,l1,wait:500,shot:back,right,wait:300,back
-    m4b=confirm,wait:3000,shot:chapter1,r1,wait:2000,r1,wait:2000,shot:chapter3,l1,wait:2000,triangle,wait:300,down,confirm,wait:2000,back
+    m4b=confirm,wait:3000,shot:chapter1,r1,wait:2000,r1,wait:2000,shot:chapter3,l1,wait:2000,triangle,wait:300,down,confirm,wait:2000,triangle,wait:300,right,confirm,wait:300,shot:marked3,back
     mp3=confirm,wait:3000,right,wait:3000,left,wait:1000,right,confirm,wait:1000,confirm,wait:7000,back
     folder=confirm,wait:3000,r1,wait:2000,left,wait:2000,r1,wait:12000,back
     along=l2,wait:300,r1,down,wait:2000,shot:held,left*5,wait:2000,shot:back-a-row,down*25,right*4,wait:2000,shot:end,l1,wait:2000,shot:page-up,right
@@ -66,6 +66,18 @@ case "${1:-}" in
     preview again "shot:again,$sleep,left,wait:2000,shot:places,options,wait:500,shot:about,right,back,confirm,wait:3000,back,l2,wait:300,right*3,confirm,wait:3000,back,r2,wait:300,confirm,wait:3000,right,wait:1000,back,confirm,wait:1000,square,down*4,confirm,wait:7000,back,back" back
     cp "$sandbox/download0/places.json" "$framework/.build/places.json"
     preview cut right,confirm,wait:8000 quit
+    python3 test/places.py "$framework/.build/places.json" "$sandbox/download0/places.json"
+    # The first book: a link and back, a page read at 385 letters in some 14 seconds after four before it, three skipped, and a
+    # bookmark. Bigger text on two dark pages, the last chapter, a bookmark there that goes again, and back to the first.
+    echo '{"rate":30,"pages":4}' > "$sandbox/download0/speed.json"
+    link=confirm,wait:2000,shot:normal,down,wait:300,shot:link,confirm,wait:1000,shot:followed,back,wait:500,shot:unfollowed
+    look=options,wait:300,right*2,down*3,right*2,wait:500,back,wait:300,square,wait:800,shot:dark
+    marks=triangle,wait:300,down*3,confirm,wait:800,triangle,wait:300,right,confirm,wait:300,triangle,wait:300,right,down*2,square,wait:300,confirm
+    preview read "l2,wait:300,$link,wait:13000,right,wait:500,shot:known,right*3,triangle,wait:300,right,confirm,wait:300,shot:marked,$look,$marks,wait:800,back,back" back
+    clang -Wall -Wextra -Werror -I "$framework"/.deps/mupdf/include -I "$framework"/.deps/mupdf/source/html test/read.c \
+      "$framework"/.deps/mupdf/build/linux/libmupdf{,-third}.a -lm -o "$framework/.build/read"
+    "$framework/.build/read" "$sandbox/data/shelf/tree.EPUB" app/assets > "$framework/.build/read.txt"
+    python3 test/read.py "$framework/.build/read.txt" "$sandbox/temp0" "$sandbox/download0"
     # Updates, from a server of our own. The first release has no program in it, and the next one doesn't match its
     # checksum. The third gets installed. Then that version starts, and has nothing newer.
     home=$sandbox/data/homebrew/PPSA99817
@@ -79,7 +91,6 @@ case "${1:-}" in
     cp -p "$home/assets/version" "$app/assets/version"
     preview updated shot:updated,triangle,wait:500,back back
     curl -sSf http://127.0.0.1:8911/check
-    python3 test/places.py "$framework/.build/places.json" "$sandbox/download0/places.json"
     python3 test/tones.py "$framework"/.build/{test,again}.pcm
     clang -Wall -Wextra -Werror -I "$framework"/.deps/mupdf/include -I "$framework"/.deps/mupdf/source/html test/book.c \
       "$framework"/.deps/mupdf/build/linux/libmupdf{,-third}.a -lm -o "$framework/.build/book"

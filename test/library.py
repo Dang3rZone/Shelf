@@ -1,6 +1,6 @@
 """Makes a shelf of 200 books: library.py <shelf folder>. In the order they stand on it:
 
-Books: Árbol, without a cover. Broken, which isn't an EPUB. The sample book and its synced copy. Then Ébano 4 to 196,
+Books: Árbol, without a cover, which has all that test/read.py looks for. Broken, which isn't an EPUB. The sample book and its synced copy. Then Ébano 4 to 196,
 each with a cover in a colour of its own.
 
 Audiobooks: Clock, an m4b that doesn't say its title. Clock two, an mp3 that does. And a folder with three sounds and a
@@ -42,6 +42,33 @@ def epub(path, title, number=None):
         if cover: book.writestr("OEBPS/art/front cover.png", png(colour(number)))
 
 
+def tree(path):
+    """Three chapters of words that are all different, with links, a picture bigger than any page and some that can't be shown."""
+    def words(chapter, count): return [f"{chapter}{number:04}" for number in range(count)]
+    def paragraphs(words): return "".join(f"<p>{' '.join(words[place:place + 40])}</p>" for place in range(0, len(words), 40))
+    def page(body): return f'<html><head><style>h1{{color:red;background-color:white}}</style></head><body>{body}</body></html>'
+    with ZipFile(path, "w") as book:
+        book.writestr("META-INF/container.xml", '<container><rootfiles><rootfile full-path="OEBPS/book.opf"/></rootfiles></container>')
+        book.writestr("OEBPS/book.opf", """<package version="3.0" xmlns:dc="http://purl.org/dc/elements/1.1/"><metadata>
+<dc:title>Árbol</dc:title><dc:creator>José Núñez</dc:creator></metadata><manifest>
+<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="big" href="big.png" media-type="image/png"/>
+<item id="a" href="a.xhtml" media-type="application/xhtml+xml"/><item id="b" href="b.xhtml" media-type="application/xhtml+xml"/>
+<item id="c" href="c.xhtml" media-type="application/xhtml+xml"/></manifest>
+<spine><itemref idref="a"/><itemref idref="b"/><itemref idref="c"/></spine></package>""")
+        book.writestr("OEBPS/nav.xhtml", """<html xmlns:epub="http://www.idpf.org/2007/ops"><body><nav epub:type="toc"><ol>
+<li><a href="a.xhtml">Raíz</a></li><li><a href="b.xhtml">Tronco</a><ol><li><a href="b.xhtml#half">Medio tronco</a></li></ol></li>
+<li><a href="c.xhtml">Copa</a></li></ol></nav></body></html>""")
+        half = words("b", 1200)
+        book.writestr("OEBPS/a.xhtml", page(
+            '<h1>Raíz</h1><p><a href="c.xhtml#note">nota</a> <a href="https://example.com">fuera</a> <span style="color:#000">negro</span> '
+            '<a href="#end">final</a></p>' + paragraphs(words("a", 2000)) + '<p id="end">fin</p>'))
+        book.writestr("OEBPS/b.xhtml", page(
+            '<h1>Tronco</h1><p><img src="big.png" alt="grande"/></p><p><img src="gone.png" alt="Un mapa de La Mancha"/></p>'
+            + paragraphs(half[:600]) + '<h2 id="half">Medio</h2>' + paragraphs(half[600:])))
+        book.writestr("OEBPS/c.xhtml", page(f'<h1>Copa</h1>{paragraphs(words("c", 1000))}<p id="note">La <a href="a.xhtml">nota</a></p>'))
+        book.writestr("OEBPS/big.png", png((0, 255, 0), 3000, 5000))
+
+
 def tagged(mp3, **tags):
     """The mp3 with more tags at the start of its ID3v2.4."""
     frames = b"".join(name.encode() + struct.pack(">IH", len(text) + 1, 0) + b"\3" + text.encode() for name, text in tags.items())
@@ -63,7 +90,7 @@ def cut(mp3, start, end):
 if __name__ == "__main__":
     shelf = Path(sys.argv[1])
     shelf.mkdir(parents=True)
-    epub(shelf / "tree.EPUB", "Árbol")
+    tree(shelf / "tree.EPUB")
     (shelf / "Broken.epub").write_text("not a book")
     (shelf / "._tree.epub").write_text("what macOS leaves next to a file on a USB drive")
     (shelf / "notes.txt").write_text("not a book either")

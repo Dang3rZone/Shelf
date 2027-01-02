@@ -1,0 +1,41 @@
+diff --git a/source/html/css-apply.c b/source/html/css-apply.c
+index cf0cc27..42021e3 100644
+--- a/source/html/css-apply.c
++++ b/source/html/css-apply.c
+@@ -418,7 +418,7 @@ count_selector_names(fz_css_selector *sel)
+ 	return n;
+ }
+ 
+-#define INLINE_SPECIFICITY 10000
++#define INLINE_SPECIFICITY 999
+ 
+ static int
+ selector_specificity(fz_css_selector *sel, int important)
+diff --git a/source/html/html-parse.c b/source/html/html-parse.c
+index 5bedf4b..1436b21 100644
+--- a/source/html/html-parse.c
++++ b/source/html/html-parse.c
+@@ -1318,6 +1318,7 @@ static void gen2_image_common(fz_context *ctx, struct genstate *g, fz_html_box *
+ 	int w, h;
+ 	const char *w_att = fz_xml_att(node, "width");
+ 	const char *h_att = fz_xml_att(node, "height");
++	const char *alt = fz_xml_att(node, "alt");
+ 
+ 	if (w_att && (w = fz_atoi(w_att)) > 0)
+ 	{
+@@ -1330,6 +1331,15 @@ static void gen2_image_common(fz_context *ctx, struct genstate *g, fz_html_box *
+ 		local_style.height.unit = strchr(h_att, '%') ? N_PERCENT : N_LENGTH;
+ 	}
+ 
++	if (!img && alt && *alt)
++	{
++		root_box = find_inline_context(ctx, g, root_box);
++		img_inline_box = new_box(ctx, g, node, BOX_INLINE, &local_style);
++		append_box(ctx, root_box, img_inline_box);
++		generate_text(ctx, img_inline_box, alt, g->markup_lang, g);
++		return;
++	}
++
+ 	if (display == DIS_INLINE || display == DIS_INLINE_BLOCK)
+ 	{
+ 		root_box = find_inline_context(ctx, g, root_box);

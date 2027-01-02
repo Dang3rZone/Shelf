@@ -25,7 +25,7 @@ function Code({rows}) {
 const Say = ({children}) => <Text className="font-atkinson text-[22px] text-light">{children}</Text>;
 
 export const About = ({onClose}) => (
-  <Panel title="Made by Dang3rZone" onClose={onClose}>
+  <Panel titles={['Made by Dang3rZone']} onClose={onClose}>
     <View className="gap-8">
       <View className="flex-row gap-6">
         <Code rows={GITHUB} />

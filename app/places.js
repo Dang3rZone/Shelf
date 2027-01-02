@@ -1,35 +1,28 @@
-// Where you are in each book, and the last one you opened.
+// Where you are in each book, its bookmarks, and the last one you opened.
 import {useEffect, useRef} from 'react';
-import {FileSystem} from '@ps5-react/core';
+import {load, save} from './state.js';
 
-const FILE = '/download0/places.json';
 const KEEP_EVERY = 5000; // milliseconds
 const NEARLY = 10; // seconds from the end that count as finished
 
-function load() {
-  try {
-    return JSON.parse(FileSystem.readFile(FILE));
-  } catch {
-    return {books: {}}; // the first start
-  }
-}
-
-const places = load();
+const places = {marks: {}, ...load('places', {books: {}})};
+const keep = () => save('places', places);
 
 // Without the drive, so a book keeps its place on another USB port or another drive.
 const keyOf = book => book.path.replace(/^.*?\/shelf\//, '');
-
-// Whole or not at all: a console without power never leaves half a file.
-function save() {
-  FileSystem.writeFile(`${FILE}.new`, JSON.stringify(places), {sync: true});
-  FileSystem.rename(`${FILE}.new`, FILE);
-}
 
 export const lastOpened = () => places.last;
 
 export function rememberOpened(book) {
   places.last = book.path;
-  save();
+  keep();
+}
+
+export const marksOf = book => places.marks[keyOf(book)] ?? [];
+
+export function setMarks(book, marks) {
+  places.marks[keyOf(book)] = marks;
+  keep();
 }
 
 /** The place as {progress, ...}, from 0 to 1 and what its screen kept with it. */
@@ -46,15 +39,15 @@ export function usePlace(book, place) {
   now.current = place;
 
   useEffect(() => {
-    const keep = () => {
+    const keepPlace = () => {
       if (JSON.stringify(placeOf(book)) === JSON.stringify(now.current)) return;
       places.books[keyOf(book)] = now.current;
-      save();
+      keep();
     };
-    const timer = setInterval(keep, KEEP_EVERY);
+    const timer = setInterval(keepPlace, KEEP_EVERY);
     return () => {
       clearInterval(timer);
-      keep();
+      keepPlace();
     };
   }, [book]);
 }

@@ -5,6 +5,8 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 commit=7f219ad862f17bb33eb1f4f716a8c03c1b588d9e # 1.28.7
+patch=$PWD/mupdf.patch # a picture that can't be shown leaves its description, and the page's colours win over inline ones
+stamp="$commit $(sha256sum < "$patch")"
 deps=$PWD/../.ps5-react/.deps
 mupdf=$deps/mupdf
 out=$mupdf/build/$1
@@ -21,15 +23,16 @@ case $1 in
     ;;
 esac
 
-if [[ $(cat "$mupdf/.ready" 2>/dev/null) != "$commit" ]]; then
+if [[ $(cat "$mupdf/.ready" 2>/dev/null) != "$stamp" ]]; then
   rm -rf "$mupdf"
   git init -q "$mupdf"
   git -C "$mupdf" remote add origin https://github.com/ArtifexSoftware/mupdf.git
   git -C "$mupdf" fetch -q --depth 1 origin "$commit"
   git -C "$mupdf" checkout -q FETCH_HEAD
+  git -C "$mupdf" apply "$patch"
   git -C "$mupdf" submodule --quiet update --init --depth 1 \
     thirdparty/{freetype,gumbo-parser,harfbuzz,jbig2dec,lcms2,libjpeg,openjpeg,zlib}
-  echo "$commit" > "$mupdf/.ready"
+  echo "$stamp" > "$mupdf/.ready"
 fi
 make -C "$mupdf" -j"$(nproc)" build=release OUT="$out" CC="$cc" CXX="$cxx" XCFLAGS="$flags" \
   brotli=no extract=no mujs=no xps=no USE_CMARK_GFM=no \
@@ -39,7 +42,7 @@ make -C "$mupdf" -j"$(nproc)" build=release OUT="$out" CC="$cc" CXX="$cxx" XCFLA
 for file in book shelf; do
   "$cc" -std=c11 -O2 -Wall -Wextra -Werror -fPIC -I "$mupdf/include" -I "$mupdf/source/html" -c $file.c -o "$out/$file.o"
 done
-api=(book_{open,copy_sound,follow,draw,close} shelf_{read_epub,draw})
+api=(book_{open,chapters,place,find,links,resolve,copy_sound,follow,draw,close} shelf_{read_epub,draw})
 # C++ templates of both HarfBuzz have the same names. Without --force-group-allocation the app's link would mix them.
 ld -r --gc-sections --force-group-allocation "${api[@]/#/--undefined=}" -o "$deps/book-$1.o" \
   "$out"/{book.o,shelf.o,libmupdf.a,libmupdf-third.a}
