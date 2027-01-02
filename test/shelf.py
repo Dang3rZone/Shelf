@@ -10,7 +10,7 @@ known = {name: rest for name, *rest in (line.split("\t") for line in printed.rea
 assert known["tree.EPUB"] == ["Árbol", "José Núñez", "0", "0", ""]
 assert known["Broken.epub"] == ["", "", "0", "0", ""]
 assert known["Clock.m4b"][:7] == ["", "", "60", "1", "0 Uno/10 Dos/40 Tres/", "414", "414"]
-assert known["2.MP3"][:7] == ["Clock two", "Writer", "60", "1", "", "414", "414"]
+assert known["Two.MP3"][:7] == ["Clock two", "Writer", "60", "1", "", "414", "414"]
 assert known["1.mp3"][:5] == ["", "Writer", "10", "1", ""]  # whose album artist is who reads it
 assert known["quijote.epub"] == ["Don Quijote de la Mancha", "Miguel de Cervantes", "0", "0", ""]
 assert known["synced.epub"] == ["Don Quijote de la Mancha, read aloud", "Miguel de Cervantes", "120", "1", ""]

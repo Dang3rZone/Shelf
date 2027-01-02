@@ -1,10 +1,9 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {BackHandler, Image, Text, useController, View} from '@ps5-react/core';
-import {openEpub} from './epub.js';
-import {Look, PAGE, pageOf, useLook} from './look.jsx';
+import {PAGE, pageOf} from './look.jsx';
 import {Ribbon, useMarks} from './marks.jsx';
 import {Choices, speedList} from './panel.jsx';
-import {joinParts, openingPlace, soundProgress, usePlace} from './places.js';
+import {soundProgress, usePlace} from './places.js';
 import {useSound} from './sound.jsx';
 import {learn, secondsFor} from './speed.js';
 import {clock, spoken} from './time.js';
@@ -57,18 +56,13 @@ function useBack(something, back) {
   });
 }
 
-function Pages({file, opened: {pages, chapters}, opened, look, onLook, onOptions, busy}) {
+/** A book to read, from `start`, {chapter, word} or only its progress. */
+export function Pages({file, opened: {pages, chapters, parts, seconds, saidOn, placeOn, find}, opened, start, look, onLook, onOptions, busy}) {
   const step = look.pages + 1, last = Math.max(pages - 1, 1), {width, height} = pageOf(look);
   // The place is the first word of a page. It stays the same until you turn one, so the text can change around it.
-  const at = page => {
-    const [chapter, word] = book.place(page);
-    return {page, opened, chapter, word};
-  };
-  const [place, setPlace] = useState(() => {
-    const {chapter, word, progress} = openingPlace(file);
-    return chapter === undefined ? at(Math.round(progress * last)) : {chapter, word};
-  });
-  const found = useMemo(() => place.opened === opened ? place.page : book.find(place.chapter, place.word), [place, opened]);
+  const at = page => ({page, opened, ...placeOn(page)});
+  const [place, setPlace] = useState(() => start.chapter === undefined ? at(Math.round((start.progress ?? 0) * last)) : start);
+  const found = useMemo(() => place.opened === opened ? place.page : find(place), [place, opened]);
   const page = found - found % step;
   const shown = useMemo(() => [page, page + 1].slice(0, Math.min(step, pages - page)), [page, opened]);
   const images = useMemo(() => shown.map((page, side) => book.draw(page, -1, side)), [shown]);
@@ -96,8 +90,13 @@ function Pages({file, opened: {pages, chapters}, opened, look, onLook, onOptions
   };
   const turn = next => next >= 0 && next < pages && show(at(next));
 
-  const marks = useMarks(file, {here: {label: title, progress, chapter: place.chapter, word: place.word}, detail: percent, go: show});
-  const marked = useMemo(() => marks.marks.map(({chapter, word}) => book.find(chapter, word)), [marks.marks, opened]);
+  // In a book with sound it has its second too, for the other modes.
+  const here = () => {
+    const at = parts.length ? saidOn(page) : undefined;
+    return {label: title, progress: parts.length ? soundProgress(at, seconds) : progress, at, chapter: place.chapter, word: place.word};
+  };
+  const marks = useMarks(file, {here, detail: percent, go: show});
+  const marked = useMemo(() => marks.marks.map(find), [marks.marks, opened]);
 
   useController(action => {
     if (open || busy) return;
@@ -147,13 +146,9 @@ function Pages({file, opened: {pages, chapters}, opened, look, onLook, onOptions
   );
 }
 
-// The page follows the voice, until you pick a sentence.
-function Together({file, opened, onOptions, busy}) {
-  const {parts, chapters, sentences, heard, said, saidOn} = opened;
-  const [start] = useState(() => {
-    joinParts(file, parts);
-    return openingPlace(file);
-  });
+/** The page follows the voice from `start`, {at, speed}, until you pick a sentence. */
+export function Together({file, opened, start, onOptions, busy}) {
+  const {parts, chapters, sentences, heard, said, saidOn, placeAt} = opened;
   const [speed, setSpeed] = useState(start.speed ?? 1);
   const {part, position, duration, paused, error, seek, setPaused, toggle, sound} = useSound(parts, {
     length: opened.seconds, at: start.at, rate: speed, progressUpdateInterval: 100,
@@ -171,7 +166,9 @@ function Together({file, opened, onOptions, busy}) {
     seek(at);
   };
   const [open, setOpen] = useState(null); // the button of the lists on screen
-  const marks = useMarks(file, {here: {label: title, progress, at: position}, detail: percent, go: ({at}) => go(at)});
+  const marks = useMarks(file, {
+    here: () => ({label: title, progress, at: position, ...placeAt(position)}), detail: percent, go: ({at}) => go(at),
+  });
   const marked = useMemo(() => marks.marks.map(({at}) => heard(at)[1]), [marks.marks, opened]);
   const lists = {
     square: [speedList(speed, setSpeed)],
@@ -204,23 +201,6 @@ function Together({file, opened, onOptions, busy}) {
         right={picked === null ? 'Cross: pause    Down: pick a sentence    Triangle: contents    Square: speed    Options: text'
           : 'Cross: play from this sentence    Circle: back to the voice'} />
       {open && <Choices lists={lists[open]} onClose={() => setOpen(null)} />}
-    </>
-  );
-}
-
-/** An open book, with the look you chose for all of them. */
-export function Reader({file}) {
-  const [look, setLook] = useLook();
-  const [choosing, setChoosing] = useState(false);
-  const shown = file.sound ? {...look, pages: 0} : look; // which has one page at a time
-  const opened = useMemo(() => openEpub(file, pageOf(shown)), [file, look]);
-
-  if (opened.error) return <Text className="font-literata text-2xl text-light">{opened.error}</Text>;
-  const shared = {file, opened, busy: choosing, onOptions: () => setChoosing(true)};
-  return (
-    <>
-      {opened.parts.length ? <Together {...shared} /> : <Pages {...shared} look={shown} onLook={setLook} />}
-      {choosing && <Look look={shown} onePage={file.sound} onChange={setLook} onClose={() => setChoosing(false)} />}
     </>
   );
 }

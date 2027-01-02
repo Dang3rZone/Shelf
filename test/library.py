@@ -1,4 +1,5 @@
-"""Makes a shelf of 200 books: library.py <shelf folder>. In the order they stand on it:
+"""Makes a shelf of 200 books: library.py <shelf folder>. With `pairs` after it, the three books of pairs() instead. In
+the order they stand on it:
 
 Books: Árbol, without a cover, which has all that test/read.py looks for. Broken, which isn't an EPUB. The sample book and its synced copy. Then Ébano 4 to 196,
 each with a cover in a colour of its own.
@@ -87,15 +88,30 @@ def cut(mp3, start, end):
     return b"".join(frames[round(1 + start * 44100 / 1152):round(1 + end * 44100 / 1152)])
 
 
+def pairs(shelf):
+    """Árbol, in a folder with its audiobook, a file for each chapter: 660 Hz for 20 seconds, 440 Hz and 880 Hz for 10. The
+    sample book with an audiobook of the same name, whose chapters are others. And its synced copy."""
+    folder = shelf / "Tree"
+    folder.mkdir()
+    tree(folder / "text.epub")
+    for name, title, start, end in (("1", "Chapter 1: Raiz", 15, 35), ("2", "Tronco", 0, 10), ("10", "COPA", 45, 55)):
+        (folder / f"{name}.mp3").write_bytes(tagged(
+            b"ID3\4" + bytes(6) + cut((HERE / "tones.mp3").read_bytes(), start, end), TIT2=title, TALB="Tree aloud"))
+    shutil.copy(HERE / "quijote.epub", shelf)
+    shutil.copy(HERE / "tones.m4b", shelf / "Quijote.m4b")
+    subprocess.run([sys.executable, HERE / "sync.py", shelf / "quijote.epub", shelf / "synced.epub"], check=True)
+
+
 if __name__ == "__main__":
     shelf = Path(sys.argv[1])
     shelf.mkdir(parents=True)
+    if "pairs" in sys.argv: sys.exit(pairs(shelf))
     tree(shelf / "tree.EPUB")
     (shelf / "Broken.epub").write_text("not a book")
     (shelf / "._tree.epub").write_text("what macOS leaves next to a file on a USB drive")
     (shelf / "notes.txt").write_text("not a book either")
     shutil.copy(HERE / "tones.m4b", shelf / "Clock.m4b")
-    (shelf / "2.MP3").write_bytes(tagged((HERE / "tones.mp3").read_bytes(), TIT2="Clock two", TPE1="Reader", TPE2="Writer"))
+    (shelf / "Two.MP3").write_bytes(tagged((HERE / "tones.mp3").read_bytes(), TIT2="Clock two", TPE1="Reader", TPE2="Writer"))
     shutil.copy(HERE / "quijote.epub", shelf)
     subprocess.run([sys.executable, HERE / "sync.py", shelf / "quijote.epub", shelf / "synced.epub"], check=True)
     for number in range(FIRST_COLOURED, BOOKS): epub(shelf / f"{BOOKS - number}.epub", f"Ébano {number:03}", number)

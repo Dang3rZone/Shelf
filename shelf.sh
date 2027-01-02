@@ -111,6 +111,24 @@ case "${1:-}" in
       "$ffmpeg"/lib/lib{avformat,avcodec,swresample,avutil}.a -lm -lz -lssl -lcrypto -lpthread -o "$framework/.build/shelf"
     "$framework/.build/shelf" "$sandbox"/data/shelf/{*,*/1.mp3} > "$framework/.build/shelf.txt"
     python3 test/shelf.py "$framework/.build/shelf.txt" "$sandbox/temp0"
+    # A shelf of three that are an ebook and its sound. Árbol: read its last chapter, listen to it, go back to the page, and the same
+    # with the chapter before. The sample book, whose sound has other chapters: read on, listen, skip 30 seconds and read again. The
+    # synced one: ahead with the voice, read there in two pages, listen on, read a page more and go on with the voice. Then
+    # separate Árbol from its audiobook and put them together from the other half, and separate the sample book.
+    rm -r "$sandbox/data/shelf" && rm "$sandbox"/download0/*.json
+    python3 test/library.py "$sandbox/data/shelf" pairs
+    tree=confirm,wait:2000,triangle,wait:300,down*3,confirm,wait:500,l2,wait:2500,shot:listen,r2,wait:300,shot:read,wait:2500,shot:last
+    tree+=,l1,wait:300,l2,wait:2000,r2,wait:300,shot:before,wait:800,back
+    sample=right,confirm,wait:1000,right*5,wait:300,l2,wait:2000,r2,wait:300,shot:share,wait:800,l2,wait:500,right,wait:300,r2,wait:300,shot:skipped,wait:800,back
+    synced=right,confirm,wait:3000,right,wait:1500,l2,wait:500,square,wait:800,l2,wait:2000,r2,wait:300,shot:stayed,wait:800
+    synced+=,right,wait:300,l2,wait:1000,r2,r2,wait:300,shot:together,wait:1000,back
+    apart=left*2,square,wait:300,r2,wait:500,shot:apart,square,wait:300,shot:joined,l2,wait:300,right,square
+    for moment in read last before share skipped stayed together; do
+      shown $moment && cp "$sandbox/download0/places.json" "$framework/.build/$moment.json"
+    done &
+    preview pairs "$tree,$sample,$synced,$apart,wait:500,back" back
+    cp app/pair.js "$framework/.build/pair.mjs" && node test/pair.mjs "$framework/.build/pair.mjs"
+    python3 test/modes.py "$framework/.build" "$sandbox"
     ;;
   *) sed -n 2p "$0" >&2; exit 1 ;;
 esac

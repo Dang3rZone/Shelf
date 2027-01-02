@@ -4,7 +4,7 @@ import {Icon} from './icon.jsx';
 import {useCover} from './library.js';
 import {Button, Choices, speedList} from './panel.jsx';
 import {Ribbon, useMarks} from './marks.jsx';
-import {openingPlace, soundProgress, usePlace} from './places.js';
+import {soundProgress, usePlace} from './places.js';
 import {useSleep} from './sleep.js';
 import {useSound} from './sound.jsx';
 import {clock, spoken} from './time.js';
@@ -44,12 +44,13 @@ function Spines({chapters, marks, current, position, duration}) {
 
 const Dim = ({children}) => <Text className="font-atkinson text-[22px] text-light/[.72]">{children}</Text>;
 
-export function Player({book}) {
+/** Plays a book from `start`, {at, speed}. An EPUB with sound has `placeAt`, for bookmarks that work in its pages too. */
+export function Player({book, start: opening}) {
   const cover = useCover(book, COVER.width, COVER.height);
-  const [speed, setSpeed] = useState(openingPlace(book).speed ?? 1);
+  const [speed, setSpeed] = useState(opening.speed ?? 1);
   const [volume, setVolume] = useState(1);
   const {position, duration, paused, error, seek, setPaused, toggle, sound} = useSound(book.parts, {
-    length: book.seconds, at: openingPlace(book).at, rate: speed, volume,
+    length: book.seconds, at: opening.at, rate: speed, volume,
   });
   usePlace(book, {progress: soundProgress(position, duration), at: position, speed});
   const [open, setOpen] = useState(null); // the button of the lists on screen
@@ -63,7 +64,7 @@ export function Player({book}) {
   const sleep = useSleep({paused, chapterLeft: (end - position) / speed, stop: () => setPaused(true)});
   useEffect(() => setVolume(sleep.volume), [sleep.volume]);
   const marks = useMarks(book, {
-    here: {label: title, progress: soundProgress(position, duration), at: position},
+    here: () => ({label: title, progress: soundProgress(position, duration), at: position, ...book.placeAt?.(position)}),
     detail: ({at}) => clock(at), go: ({at}) => seek(at),
   });
   const lists = {

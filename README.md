@@ -2,7 +2,9 @@
 
 A PS5 app to read ebooks, listen to audiobooks, or do both at once with the spoken sentence highlighted.
 
-Put your books in a folder called `shelf` in `/data`, or at the top of a USB or M.2 drive: `.epub`, `.m4b`, `.m4a` and `.mp3` files. A folder of audio files is one book. An EPUB that comes with its sound is read aloud.
+Put your books in a folder called `shelf` in `/data`, or at the top of a USB or M.2 drive: `.epub`, `.m4b`, `.m4a` and `.mp3` files. A folder of audio files is one book.
+
+An ebook and its audiobook become one book when they have the same name, like `Heroes.epub` and `Heroes.m4b`, or when you put them in a folder together. L2 and R2 change between reading and listening and keep your place. To see every sentence light up as you hear it, [make a read along book](docs/read-along.md) on your computer.
 
 ## Install
 

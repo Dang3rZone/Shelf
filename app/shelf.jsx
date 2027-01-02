@@ -2,7 +2,7 @@ import {memo, useEffect, useMemo, useRef, useState} from 'react';
 import {Image, motion, Text, tw, useController, View} from '@ps5-react/core';
 import {About} from './about.jsx';
 import {useCover} from './library.js';
-import {lastOpened, placeOf} from './places.js';
+import {lastOpened, progressOf} from './places.js';
 import {spoken} from './time.js';
 import {Update, useUpdate} from './update.jsx';
 
@@ -13,7 +13,7 @@ const COVER = tw`w-[120px] h-[180px]`; // 180x270 on a screen 1920 wide
 
 function Cover({book, selected}) {
   const cover = useCover(book, COVER.width, COVER.height);
-  const {progress} = placeOf(book);
+  const progress = progressOf(book);
 
   return (
     <View className={selected ? 'p-[4px] bg-light' : 'p-[4px]'}>
@@ -59,7 +59,7 @@ const Mark = ({children}) => (
 const clamp = (value, least, most) => Math.max(least, Math.min(value, most));
 
 // The grid of one kind of books, from the book with the path `start`. It doesn't move while it's `idle`.
-function Grid({books, start, idle, onSelect, onOpen}) {
+function Grid({books, start, idle, onSelect, onOpen, onPair}) {
   const rows = Math.ceil(books.length / COLUMNS);
   // Selects a book and keeps its row on screen, with `top` the first row there.
   const place = (index, top) => {
@@ -70,7 +70,7 @@ function Grid({books, start, idle, onSelect, onOpen}) {
     const index = books.findIndex(book => book.path === start);
     return place(index, Math.floor(index / COLUMNS) - 1);
   });
-  const book = books[selected], left = size(book, placeOf(book).progress);
+  const book = books[selected], left = size(book, progressOf(book));
 
   useEffect(() => onSelect(book), [book]);
 
@@ -83,6 +83,7 @@ function Grid({books, start, idle, onSelect, onOpen}) {
     if (action === 'l1') setPlace(place(selected - PAGE, top - ROWS));
     if (action === 'r1') setPlace(place(selected + PAGE, top + ROWS));
     if (action === 'confirm') onOpen(book);
+    if (action === 'square' && book.pair) onPair(book);
   });
 
   // Books came or went: stay on the same one, or on the one that took its place.
@@ -102,7 +103,8 @@ function Grid({books, start, idle, onSelect, onOpen}) {
         <View className="flex-row items-center gap-3">
           {!!book.author && <Dim>{book.author}</Dim>}
           {!!left && <Dim>{left}</Dim>}
-          {book.text && book.sound && <Mark>Audio</Mark>}
+          {book.text && (book.sound || book.audio) && <Mark>Audio</Mark>}
+          {!!book.pair && <Dim>{book.audio ? 'Square: separate them' : 'Square: put them together'}</Dim>}
         </View>
       </View>
       <View className="absolute inset-x-[51px] top-[120px] bottom-0 overflow-hidden">
@@ -120,7 +122,7 @@ const KINDS = [
 ];
 
 /** Every book, with the ones to read and the ones to listen to apart. L2 and R2 change between them. */
-export function Shelf({books, onSelect, onOpen}) {
+export function Shelf({books, onSelect, onOpen, onPair}) {
   const kinds = useMemo(() => KINDS.map(({holds}) => books.filter(holds)), [books]);
   const [kind, setKind] = useState(() => {
     const last = lastOpened(), opened = kinds.findIndex(books => books.some(({path}) => path === last));
@@ -147,7 +149,7 @@ export function Shelf({books, onSelect, onOpen}) {
     <>
       {kinds[kind].length ? (
         <Grid key={kind} books={kinds[kind]} start={starts.current[kind] ?? lastOpened()} idle={!!panel}
-          onSelect={select} onOpen={onOpen} />
+          onSelect={select} onOpen={onOpen} onPair={onPair} />
       ) : (
         <>
           <Text className="font-literata text-[42px] text-light">Nothing here yet</Text>
