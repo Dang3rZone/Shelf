@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0
+
+Read and listen to the same book.
+
+- L2 and R2 change a book between Listen, Read and Together, and it stays at the same place.
+- An ebook and its audiobook become one book when they have the same name or share a folder. Square on the shelf separates them.
+- In a book with its sound, Down picks a sentence and Cross plays from it. The table of contents is on Triangle there too.
+- A book's sound plays straight from its file, so big ones open faster.
+- A guide to make read along books is in docs/read-along.md on GitHub.
+
 ## 0.3.0
 
 Read books the way you like.
