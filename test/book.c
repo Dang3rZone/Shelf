@@ -42,7 +42,8 @@ int main(int argc, char **argv) {
   char error[256];
   int sounds;
   (void)argc;
-  const int pages = book_open(argv[1], argv[2], WIDTH, HEIGHT, 52, &sounds, error, sizeof error);
+  const book_look look = {WIDTH, HEIGHT, 52, 1.5, 0, 0xEAE4D9, 0x1F1B17, 0x9A5520};
+  const int pages = book_open(argv[1], argv[2], &look, &sounds, error, sizeof error);
   if (!pages) return fprintf(stderr, "%s\n", error), 1;
   for (int step = 0; step < sounds * 120; ++step) {
     int sentence, page;

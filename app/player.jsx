@@ -3,6 +3,7 @@ import {Image, Text, tw, useController, View} from '@ps5-react/core';
 import {Icon} from './icon.jsx';
 import {useCover} from './library.js';
 import {Button, Choices, speedList} from './panel.jsx';
+import {useMarks} from './marks.js';
 import {openingPlace, soundProgress, usePlace} from './places.js';
 import {useSleep} from './sleep.js';
 import {useSound} from './sound.jsx';
@@ -46,7 +47,7 @@ export function Player({book}) {
     length: book.seconds, at: openingPlace(book).at, rate: speed, volume, onEnd: () => setPaused(true),
   });
   usePlace(book, {progress: soundProgress(position, duration), at: position, speed});
-  const [list, setList] = useState(null);
+  const [open, setOpen] = useState(null); // the button of the lists on screen
 
   const starts = book.chapters.length ? book.chapters : [{title: '', start: 0}];
   const chapters = starts.map(({title, start}, index) => (
@@ -56,22 +57,26 @@ export function Player({book}) {
   const {title, start, end} = chapters[current];
   const sleep = useSleep({paused, chapterLeft: (end - position) / speed, stop: () => setPaused(true)});
   useEffect(() => setVolume(sleep.volume), [sleep.volume]);
+  const marks = useMarks(book, {
+    here: {label: title, progress: soundProgress(position, duration), at: position},
+    detail: ({at}) => clock(at), go: ({at}) => seek(at),
+  });
   const lists = {
-    ...chapters.length > 1 && {triangle: {
+    triangle: [...chapters.length > 1 ? [{
       name: 'Chapters', chosen: current, pick: index => seek(chapters[index].start),
       choices: chapters.map(({title, start, end}) => ({label: title, detail: clock(end - start)})),
-    }},
-    square: speedList(speed, setSpeed),
-    options: sleep.list,
+    }] : [], marks],
+    square: [speedList(speed, setSpeed)],
+    options: [sleep.list],
   };
 
   useController(action => {
-    if (list) return;
+    if (open) return;
     if (action === 'l1') seek(position - start > BACK_TO_START ? start : chapters[Math.max(current - 1, 0)].start);
     if (action === 'r1' && chapters[current + 1]) seek(chapters[current + 1].start);
     if (action === 'left') seek(position - SKIP);
     if (action === 'right') seek(position + SKIP);
-    if (lists[action]) setList(lists[action]);
+    if (lists[action]) setOpen(action);
     if (action === 'confirm') {
       if (duration - position < 1) seek(0);
       setPaused(!paused);
@@ -99,13 +104,13 @@ export function Player({book}) {
           <View className="w-[84px] h-[84px] rounded-full items-center justify-center bg-copper">
             <Icon d={paused ? 'M7 3 L21 12 L7 21 Z' : 'M5 3 H10 V21 H5 Z M14 3 H19 V21 H14 Z'} size={tw`w-[72px] h-[72px]`} fill="#141210" />
           </View>
-          {Object.entries(lists).map(([button, {name, value}]) => (
+          {Object.entries(lists).map(([button, [{name, value}]]) => (
             <Button key={button} button={button}>{value ? `${name} ${value}` : name}</Button>
           ))}
         </View>
       </View>
       {sound}
-      {list && <Choices list={list} onClose={() => setList(null)} />}
+      {open && <Choices lists={lists[open]} onClose={() => setOpen(null)} />}
     </>
   );
 }

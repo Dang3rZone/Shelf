@@ -25,7 +25,7 @@ export function Update({update, onClose}) {
   });
 
   return (
-    <Panel title={`Shelf ${update.version}`} onClose={busy ? () => {} : onClose}>
+    <Panel titles={[`Shelf ${update.version}`]} onClose={busy ? () => {} : onClose}>
       <View className="gap-3">
         {update.notes.split('\n').filter(line => line.trim()).slice(0, LINES).map((line, index) => (
           <Text key={index} className="font-atkinson text-[22px] text-light">{line.trim()}</Text>

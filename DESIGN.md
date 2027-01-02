@@ -21,7 +21,9 @@ Shelf reads ebooks, plays audiobooks, or does both at once with the spoken sente
 - `/download0/places.json` has the last opened book and the place in each one. An update of Shelf leaves it alone.
 - It's saved every 5 seconds while a book is open and when you leave it, in a new file that then takes the old one's name, so a console without power loses 5 seconds and never the file.
 - A book is known by its name in the `shelf` folder, without the drive. It keeps its place on another USB port, and copies on several drives share it.
-- Sound keeps its second. Text keeps how far it is, from 0 to 1, because its pages change with the size of the text.
+- Sound keeps its second. Text keeps the first word of the page, by its number in its file of the book, because the pages change with the size of the text. Changing the look and back leaves you on the same page.
+- Bookmarks are in the same file and keep the same things.
+- How the pages look and how fast you read are in files of their own, for all the books.
 - A book is finished on its last page or with less than 10 seconds of sound left, and then starts again when you open it.
 
 ## Updates
@@ -33,7 +35,9 @@ Shelf reads ebooks, plays audiobooks, or does both at once with the spoken sente
 
 ## Books
 - `native/book.c` keeps one book open. A page is a picture as big as it is on screen, so text is sharp on a 4K TV too.
-- The page's colours, margins and line height win over the book's own styles. Books get Literata for every font they don't bring.
+- The page's colours, margins and line height win over the book's own styles, or a book with black text would have nothing to read on a dark page. Books get Literata for every font they don't bring. With Atkinson Hyperlegible, all of a book but its code gets it.
+- A change of look lays out the whole book again. That's 0.4 seconds on a computer for one of 3,000 pages.
+- MuPDF never makes a picture bigger than the page. `native/mupdf.patch` leaves the description of one it can't show, and lets the page's colours win over the ones written inside the text.
 - Only EPUB is built in, with no fonts for Chinese, Japanese, Korean and other scripts Literata doesn't have.
 - `patches/book.patch` builds `native/` into the app. MuPDF and the framework both bring HarfBuzz, so `native/build.sh` makes one object that hides MuPDF's.
 
@@ -55,7 +59,7 @@ Shelf reads ebooks, plays audiobooks, or does both at once with the spoken sente
 ## Look
 The book lights the room: the selected cover, blurred and darkened, is the background of every screen. Copper is the progress and the underline of the spoken sentence.
 
-The shelf, the player and the book's page have their look already. Around the page is still a test screen. The dock comes with #19: until a book can be both read and listened to, it has nothing to switch.
+The dock comes with #19: until a book can be both read and listened to, it has nothing to switch.
 
 Sizes here are for 1920x1080. Tailwind classes count on a screen 1280 wide, so divide by 1.5.
 
@@ -64,7 +68,7 @@ Sizes here are for 1920x1080. Tailwind classes count on a screen 1280 wide, so d
 | Text | #F2F0EB, secondary text the same at 72 percent |
 | Copper | #C8793A, with #141210 for text on it |
 | Room without a cover | #111315 |
-| Page | #EAE4D9 with #1F1B17 for its text |
+| Page | #EAE4D9 with #1F1B17 for its text, sepia #DFC9A0 with #33220F, dark #1B1D1F with #D9D4CA |
 
 - Literata for titles and books, Atkinson Hyperlegible for the interface.
 - No text under 28 px. The TV is far away. And none over 100 px: the framework can't make bigger letters for a 4K TV.
@@ -82,8 +86,12 @@ The shelf has the start of it: Books and Audiobooks, apart, top right, with L2 a
   - A book without a cover is a copper one with its title.
 - **Listen**: the cover fits in 450x678 on the left. On the right the book, the chapter at 63 px, and the time left in both. The chapters are spines on a copper shelf, each as wide as it is long. Finished ones are copper, the current one is taller and fills up. With many chapters the gaps shrink before the spines do. Play is much larger than the rest. The chapters, the speed and the sleep timer show their button of the controller, and each opens a list over the right side. Nothing takes the D-pad from skipping: at first Down went to them, and skipping stopped. A book without chapters has one spine and no list of them. The times are those of the book, whatever its speed.
   - The sleep timer counts while the sound plays, so a pause doesn't use it up. The sound gets quieter over the last 10 seconds.
-- **Read (#12, #14)**: one centred page by default, with text at 52 px, about 62 characters a line. The other sizes are 44, 60 and 72. Two pages is an option, and the choice is remembered.
-- **Together (#18)**: the same page as Read, following the voice. The spoken sentence is at full strength with a 4 px copper underline, the rest at about 38 percent. One slim line shows the play state and the time.
+- **Read**: one centred page of 1716x960 by default, with text at 52 px, about 62 characters a line. The other sizes are 44, 60 and 72. Two pages is an option, with text at 65 percent of that size. Serif or sans, three margins, and three colours. What you choose is for every book.
+  - Under the page one line says the chapter, the page, the time left and what the buttons do.
+  - The time left needs five pages to know how fast you read. A page that took longer than 5 letters a second was left open, and one faster than 60 was skipped, so they don't count. It goes by the size of the text around the page, not of every chapter.
+  - Triangle opens the contents, and Right from there the bookmarks. Listen has its chapters and bookmarks the same way.
+  - Down goes along the links of the page, each in a copper frame, and Cross follows one. Circle then goes back to it before it goes back to the shelf.
+- **Together (#18)**: the same page as Read, always one, following the voice. The spoken sentence is at full strength with a 4 px copper underline, the rest at about 38 percent. One slim line shows the play state and the time.
 
 - **About**: Options on the shelf opens it, over the right side: who made Shelf, where to leave a star, ask for something or report a bug, and a coffee. The PS5 can't open links, so each address has its QR code. The credits are in the README and the app's `notices` folder. Nothing about it shows while you read or listen.
 
@@ -92,10 +100,10 @@ The shelf has the start of it: Books and Audiobooks, apart, top right, with L2 a
 | --- | --- |
 | L2, R2 | books or audiobooks on the shelf, change mode |
 | L1, R1 | a screen of books on the shelf, change chapter in Listen (L1 goes to the start of this one first, after 3 seconds), turn the page in Read |
-| D-pad | move over the shelf, skip 30 seconds in Listen, turn the page in Read |
-| Triangle | the chapters in Listen, a newer release on the shelf |
-| Options | about Shelf on the shelf, the sleep timer in Listen |
-| Cross | open or play, play from a sentence in Together |
+| D-pad | move over the shelf, skip 30 seconds in Listen, turn the page in Read, up and down for its links |
+| Triangle | chapters and bookmarks in a book, a newer release on the shelf |
+| Options | about Shelf on the shelf, the sleep timer in Listen, how the pages look in Read |
+| Cross | open or play, follow a link in Read, play from a sentence in Together |
 | Square | the speed in Listen and Together, one or two pages in Read |
 | Circle | go back |
 

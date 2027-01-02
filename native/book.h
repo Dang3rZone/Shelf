@@ -5,10 +5,47 @@
 extern "C" {
 #endif
 
-// Lays out an EPUB for pages of width x height pixels with text of `em` pixels. `fonts` is the folder with Literata.
-// Returns the number of pages, or 0 with the reason in `error`. `sounds` gets how many audio files read it aloud.
-int book_open(const char *path, const char *fonts, int width, int height, float em, int *sounds, char *error,
-              int error_size);
+// Pages of width x height pixels, with text of `em` pixels and `margin` of them at its sides. Colours are 0xRRGGBB.
+typedef struct {
+  int width, height;
+  float em, margin;
+  int sans;
+  unsigned paper, ink, link;
+} book_look;
+
+// A line of the table of contents, `level` being 0 for the ones that aren't inside another.
+typedef struct {
+  const char *title;
+  int level, page;
+} book_chapter;
+
+// A part of a page that leads to `uri`, another place in the book.
+typedef struct {
+  const char *uri;
+  float left, top, right, bottom;
+} book_link;
+
+// Lays out an EPUB. `fonts` is the folder with Literata and Atkinson Hyperlegible. Returns the number of pages, or 0 with
+// the reason in `error`. `sounds` gets how many audio files read it aloud.
+int book_open(const char *path, const char *fonts, const book_look *look, int *sounds, char *error, int error_size);
+
+// The table of contents, until the book is closed. Returns how many lines it has.
+int book_chapters(const book_chapter **list);
+
+// Finds a page's place, which stays right when the book is laid out again: a file of the book and the first word on the
+// page, counted from 0. `letters` gets how many bytes of text it has, and `usual` what a page of that file has.
+// Returns 0 with the reason in `error` if it can't.
+int book_place(int page, int *chapter, int *word, int *letters, int *usual, char *error, int error_size);
+
+// The page with a place from book_place.
+int book_find(int chapter, int word);
+
+// Calls `found` with each link of a page to another place in the book, in reading order. A link that goes on to the next
+// line comes in parts.
+void book_links(int page, void (*found)(const book_link *link, void *user), void *user);
+
+// The page a link leads to, or -1.
+int book_resolve(const char *uri);
 
 // Copies an audio file of the book, counted from 0, to `path`. Returns 0 with the reason in `error` if it can't.
 int book_copy_sound(int sound, const char *path, char *error, int error_size);

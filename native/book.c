@@ -16,8 +16,10 @@
 extern fz_document_handler epub_document_handler;
 
 // The page of DESIGN.md. It's parsed after the book's own styles, so it wins over them.
-static const float PAGE_COLOUR[] = {0xEA / 255.0f, 0xE4 / 255.0f, 0xD9 / 255.0f};
-static const char STYLE[] = "@page{margin:1.5em} body{margin:0;color:#1F1B17;line-height:1.5}";
+static const char STYLE[] =
+    "@page{margin:1.5em %gem} body{margin:0;line-height:1.5} *{color:#%06X!important;background-color:transparent!important}"
+    "a[href],a[href] *{color:#%06X!important}";
+static const char SANS[] = "*{font-family:sans-serif!important} pre,code,kbd,samp,tt{font-family:monospace!important}";
 
 static const float COPPER[] = {0xC8 / 255.0f, 0x79 / 255.0f, 0x3A / 255.0f};
 static const float DIMMED = 0.38f; // how much is left of the text around the spoken sentence
@@ -45,18 +47,22 @@ static fz_archive *zip;
 static fz_pool *pool; // the strings of the clips
 static clip *clips;
 static int clip_count;
-static fz_html_flow **words; // of the last sentence looked for
+static book_chapter *chapters;
+static int chapter_count;
+static fz_html_flow **words; // the last ones looked for
 static int word_count;
-static int page_width, page_height;
+static book_look look;
+static float paper[3];
 static char font_folder[1024];
 
-// Books get Literata for every font they don't bring, except for code.
+// Books get Literata for every font they don't bring, or Atkinson Hyperlegible for all of it, except for code.
 static fz_font *load_font(fz_context *c, const char *name, int bold, int italic, int exact_metrics) {
   static const char *const STYLES[] = {"Regular", "Italic", "Bold", "BoldItalic"};
   char path[sizeof font_folder + 32];
   (void)exact_metrics;
   if (!strcmp(name, "monospace")) return NULL;
-  snprintf(path, sizeof path, "%s/Literata-%s.ttf", font_folder, STYLES[bold * 2 + italic]);
+  snprintf(path, sizeof path, "%s/%s-%s.ttf", font_folder, look.sans ? "AtkinsonHyperlegible" : "Literata",
+           STYLES[bold * 2 + italic]);
   return fz_new_font_from_file(c, NULL, path, 0, 0);
 }
 
@@ -139,36 +145,61 @@ static void read_clips(void) {
   fz_catch(ctx) fz_rethrow(ctx);
 }
 
-int book_open(const char *path, const char *fonts, int width, int height, float em, int *sounds, char *error,
-              int error_size) {
+// Reads the table of contents, without the links that leave the book.
+static void read_chapters(const fz_outline *from, int level) {
+  for (; from; from = from->next) {
+    const fz_location place = from->uri ? fz_resolve_link_dest(ctx, book, from->uri).loc : from->page;
+    if (from->title && place.page >= 0) {
+      chapters = fz_realloc_array(ctx, chapters, chapter_count + 1, book_chapter);
+      chapters[chapter_count++] =
+          (book_chapter){fz_pool_strdup(ctx, pool, from->title), level, fz_page_number_from_location(ctx, book, place)};
+    }
+    read_chapters(from->down, level + 1);
+  }
+}
+
+int book_open(const char *path, const char *fonts, const book_look *wanted, int *sounds, char *error, int error_size) {
   int pages = 0;
+  char style[1024];
+  fz_outline *outline = NULL;
+  fz_var(outline);
   book_close();
   ctx = fz_new_context(NULL, NULL, FZ_STORE_DEFAULT);
   if (!ctx) {
     snprintf(error, error_size, "out of memory");
     return 0;
   }
-  page_width = width;
-  page_height = height;
+  look = *wanted;
+  for (int i = 0; i < 3; ++i) paper[i] = (look.paper >> (16 - 8 * i) & 0xFF) / 255.0f;
+  snprintf(style, sizeof style, STYLE, look.margin, look.ink, look.link);
+  if (look.sans) strcat(style, SANS);
   snprintf(font_folder, sizeof font_folder, "%s", fonts);
   fz_try(ctx) {
     fz_register_document_handler(ctx, &epub_document_handler);
     fz_install_load_system_font_funcs(ctx, load_font, NULL, NULL);
     book = fz_open_document(ctx, path);
-    fz_style_document(ctx, book, 1, STYLE);
-    fz_layout_document(ctx, book, width, height, em);
+    fz_style_document(ctx, book, 1, style);
+    fz_layout_document(ctx, book, look.width, look.height, look.em);
     pages = fz_count_pages(ctx, book);
     if (!pages) fz_throw(ctx, FZ_ERROR_FORMAT, "the book has no pages");
     zip = fz_open_zip_archive(ctx, path);
     pool = fz_new_pool(ctx);
     read_clips();
     *sounds = clip_count ? clips[clip_count - 1].sound + 1 : 0;
+    outline = fz_load_outline(ctx, book);
+    read_chapters(outline, 0);
   }
+  fz_always(ctx) fz_drop_outline(ctx, outline);
   fz_catch(ctx) {
     pages = failed(error, error_size);
     book_close();
   }
   return pages;
+}
+
+int book_chapters(const book_chapter **list) {
+  *list = chapters;
+  return chapter_count;
 }
 
 // The first clip of an audio file.
@@ -202,7 +233,7 @@ int book_copy_sound(int sound, const char *path, char *error, int error_size) {
   return copied;
 }
 
-// Collects the words inside the element `id`, in reading order.
+// Collects the words inside the element `id`, or every word and picture if it's NULL, in reading order.
 static void find_words(fz_html_box *box, const char *id) {
   for (; box; box = box->next) {
     if (box->type != BOX_FLOW) {
@@ -211,13 +242,97 @@ static void find_words(fz_html_box *box, const char *id) {
     }
     for (fz_html_flow *word = box->u.flow.head; word; word = word->next) {
       fz_html_box *element = word->box;
-      if (word->type != FLOW_WORD) continue;
-      while (element && !(element->id && !strcmp(element->id, id))) element = element->up;
+      if (word->type != FLOW_WORD && (id || word->type != FLOW_IMAGE)) continue;
+      while (id && element && !(element->id && !strcmp(element->id, id))) element = element->up;
       if (!element) continue;
       words = fz_realloc_array(ctx, words, word_count + 1, fz_html_flow *);
       words[word_count++] = word;
     }
   }
+}
+
+static int page_in_chapter(const fz_html_flow *word, const fz_page *page) {
+  return (int)(word->y / ((const epub_page *)page)->html->page_h);
+}
+
+static void find_all_words(const fz_page *page) {
+  word_count = 0;
+  find_words(((const epub_page *)page)->html->tree.root, NULL);
+}
+
+int book_place(int number, int *chapter, int *word, int *letters, int *usual, char *error, int error_size) {
+  int found = 1, all = 0;
+  fz_page *page = NULL;
+  fz_var(page);
+  fz_try(ctx) {
+    const fz_location place = fz_location_from_page_number(ctx, book, number);
+    page = fz_load_chapter_page(ctx, book, place.chapter, place.page);
+    find_all_words(page);
+    *chapter = place.chapter;
+    *word = -1;
+    *letters = 0;
+    for (int i = 0; i < word_count; ++i) {
+      const int on = page_in_chapter(words[i], page), size = words[i]->type == FLOW_WORD ? strlen(words[i]->content.text) : 0;
+      if (on >= place.page && *word < 0) *word = i;
+      if (on == place.page) *letters += size;
+      all += size;
+    }
+    if (*word < 0) *word = fz_maxi(word_count - 1, 0);
+    *usual = all / fz_count_chapter_pages(ctx, book, place.chapter);
+  }
+  fz_always(ctx) fz_drop_page(ctx, page);
+  fz_catch(ctx) found = failed(error, error_size);
+  return found;
+}
+
+int book_find(int chapter, int word) {
+  int number = 0;
+  fz_page *page = NULL;
+  fz_var(page);
+  fz_try(ctx) {
+    fz_location place = {fz_clampi(chapter, 0, fz_count_chapters(ctx, book) - 1), 0};
+    page = fz_load_chapter_page(ctx, book, place.chapter, 0);
+    find_all_words(page);
+    if (word_count) place.page = page_in_chapter(words[fz_clampi(word, 0, word_count - 1)], page);
+    number = fz_page_number_from_location(ctx, book, place);
+  }
+  fz_always(ctx) fz_drop_page(ctx, page);
+  fz_catch(ctx) fz_ignore_error(ctx);
+  return number;
+}
+
+static void tell_links(const fz_link *link, void (*found)(const book_link *, void *), void *user) {
+  if (!link) return;
+  tell_links(link->next, found, user); // MuPDF lists them from the last to the first
+  if (!fz_is_external_link(ctx, link->uri))
+    found(&(book_link){link->uri, link->rect.x0, link->rect.y0, link->rect.x1, link->rect.y1}, user);
+}
+
+void book_links(int number, void (*found)(const book_link *, void *), void *user) {
+  fz_page *page = NULL;
+  fz_link *links = NULL;
+  fz_var(page);
+  fz_var(links);
+  fz_try(ctx) {
+    page = fz_load_page(ctx, book, number);
+    links = fz_load_links(ctx, page);
+    tell_links(links, found, user);
+  }
+  fz_always(ctx) {
+    fz_drop_link(ctx, links);
+    fz_drop_page(ctx, page);
+  }
+  fz_catch(ctx) fz_ignore_error(ctx);
+}
+
+int book_resolve(const char *uri) {
+  int page = -1;
+  fz_try(ctx) {
+    const fz_location place = fz_resolve_link_dest(ctx, book, uri).loc;
+    if (place.page >= 0) page = fz_page_number_from_location(ctx, book, place);
+  }
+  fz_catch(ctx) fz_ignore_error(ctx);
+  return page;
 }
 
 // The words of a sentence, where `page` is any page of its chapter and has to stay open while they're used.
@@ -240,7 +355,7 @@ int book_follow(int sound, double time, int *sentence, int *page, char *error, i
     find_sentence(loaded, now);
     for (int i = 0; i < word_count; ++i) letters += strlen(words[i]->content.text);
     for (int i = 0; i < word_count && before <= heard * letters; ++i) {
-      place.page = (int)(words[i]->y / ((epub_page *)loaded)->html->page_h);
+      place.page = page_in_chapter(words[i], loaded);
       before += strlen(words[i]->content.text);
     }
     *sentence = now;
@@ -258,7 +373,7 @@ static void fill(fz_device *device, const fz_path *path, const float *colour, fl
 // Dims a drawn page except for a sentence, which is underlined.
 static void light_up(fz_page *page, int sentence, fz_device *device) {
   const fz_html *html = ((epub_page *)page)->html;
-  const float top = ((epub_page *)page)->number * html->page_h, line = page_height * 4 / 960.0f;
+  const float top = ((epub_page *)page)->number * html->page_h, line = look.height * 4 / 960.0f;
   const fz_html_flow *last = NULL;
   fz_rect box = fz_empty_rect;
   fz_path *whole = NULL, *lit = NULL, *underline = NULL;
@@ -282,10 +397,10 @@ static void light_up(fz_page *page, int sentence, fz_device *device) {
       last = word;
     }
     if (last) {
-      fz_rectto(ctx, whole, 0, 0, page_width, page_height);
-      fill(device, whole, PAGE_COLOUR, 1 - DIMMED);
+      fz_rectto(ctx, whole, 0, 0, look.width, look.height);
+      fill(device, whole, paper, 1 - DIMMED);
       fz_clip_path(ctx, device, lit, 0, fz_identity, fz_infinite_rect);
-      fill(device, whole, PAGE_COLOUR, 1);
+      fill(device, whole, paper, 1);
       fz_run_page(ctx, page, device, fz_identity, NULL);
       fz_pop_clip(ctx, device);
       fill(device, underline, COPPER, 1);
@@ -310,8 +425,8 @@ int book_draw(int number, int sentence, void *pixels, char *error, int error_siz
   fz_try(ctx) {
     page = fz_load_page(ctx, book, number);
     // BGR with alpha in memory is ARGB in a little endian integer.
-    pixmap = fz_new_pixmap_with_data(ctx, fz_device_bgr(ctx), page_width, page_height, NULL, 1, page_width * 4, pixels);
-    fz_fill_pixmap_with_color(ctx, pixmap, fz_device_rgb(ctx), (float *)PAGE_COLOUR, fz_default_color_params);
+    pixmap = fz_new_pixmap_with_data(ctx, fz_device_bgr(ctx), look.width, look.height, NULL, 1, look.width * 4, pixels);
+    fz_fill_pixmap_with_color(ctx, pixmap, fz_device_rgb(ctx), paper, fz_default_color_params);
     device = fz_new_draw_device(ctx, fz_identity, pixmap);
     fz_run_page(ctx, page, device, fz_identity, NULL);
     if (sentence >= 0) light_up(page, sentence, device);
@@ -330,6 +445,7 @@ void book_close(void) {
   if (!ctx) return;
   fz_free(ctx, words);
   fz_free(ctx, clips);
+  fz_free(ctx, chapters);
   fz_drop_pool(ctx, pool);
   fz_drop_archive(ctx, zip);
   fz_drop_document(ctx, book);
@@ -337,6 +453,8 @@ void book_close(void) {
   words = NULL;
   clips = NULL;
   clip_count = 0;
+  chapters = NULL;
+  chapter_count = 0;
   pool = NULL;
   zip = NULL;
   book = NULL;
