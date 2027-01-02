@@ -9,6 +9,7 @@
 //   poll()                                  returns what's ready since the last call, each with its id
 //   drop(id)                                forgets a question, or frees its cover
 // list, read and cover return the id.
+//   restart()                               closes Shelf and opens it again. Only a PS5 does
 #include "host_api.hpp"
 #include "shelf.h"
 #include "worker_thread.hpp"
@@ -26,6 +27,7 @@
 
 extern "C" {
 #include "er_scene.h"
+int sceSystemServiceLoadExec(const char* path, const char* const* arguments);
 }
 
 namespace {
@@ -213,6 +215,13 @@ JSValue drop_question(JSContext* ctx, JSValueConst, int, JSValueConst* argv) {
   reader.questions.erase(id);
   return JS_UNDEFINED;
 }
+
+JSValue restart(JSContext*, JSValueConst, int, JSValueConst*) {
+#ifdef PROSPERO
+  sceSystemServiceLoadExec("/app0/eboot.bin", nullptr);
+#endif
+  return JS_UNDEFINED;
+}
 } // namespace
 
 JSValue shelf_api(JSContext* ctx) {
@@ -222,5 +231,6 @@ JSValue shelf_api(JSContext* ctx) {
   JS_SetPropertyStr(ctx, api, "cover", JS_NewCFunction(ctx, read_cover, "cover", 4));
   JS_SetPropertyStr(ctx, api, "poll", JS_NewCFunction(ctx, take_answers, "poll", 0));
   JS_SetPropertyStr(ctx, api, "drop", JS_NewCFunction(ctx, drop_question, "drop", 1));
+  JS_SetPropertyStr(ctx, api, "restart", JS_NewCFunction(ctx, restart, "restart", 0));
   return api;
 }

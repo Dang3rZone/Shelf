@@ -85,4 +85,8 @@ assert len(codes) == 2
 for rows, top in zip(codes, (162, 543)):
     drawn = [int("".join("1" if about(1164 + x * 9 + 4, top + y * 9 + 4) != LIGHT else "0" for x in range(29)), 2) for y in range(29)]
     assert drawn == [int(row, 16) for row in rows.split()], "a code isn't drawn the way it's written"
+newer, update, updated = map(screen, ("newer", "update", "updated"))
+def says(pixel, left, top, bottom): return any(pixel(x, y) == COPPER for x in range(left, 1843) for y in range(top, bottom))
+assert says(newer, 1400, 110, 150) and not says(updated, 1400, 110, 150), "the line about a newer release is wrong"
+assert update(1090, 1000) == DARK and says(update, 1130, 200, 500), "nothing says how to update"
 print(f"shelf: {BOOKS} books and 3 audiobooks")

@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
 
 permissions:
@@ -26,6 +27,8 @@ jobs:
           path: .ps5-react/.deps
           key: deps-${{ hashFiles('shelf.sh', 'native/build.sh') }}
       - run: xvfb-run -a -s "-screen 0 1920x1080x24" ./shelf.sh test
+      - if: github.ref_type == 'tag'
+        run: echo "${GITHUB_REF_NAME#v}" > app/assets/version
       - run: ./shelf.sh build
       - uses: actions/upload-artifact@v6
         with:
@@ -33,3 +36,23 @@ jobs:
           path: .ps5-react/dist/PPSA99817
           include-hidden-files: true
           if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v6
+        with:
+          name: shelf-ps5
+          path: PPSA99817
+      # checkout leaves the tag without its message, so fetch it again for --notes-from-tag.
+      - run: |
+          zip -qr shelf.zip PPSA99817
+          git fetch -f origin "$GITHUB_REF:$GITHUB_REF"
+          gh release create "$GITHUB_REF_NAME" shelf.zip --title "Shelf ${GITHUB_REF_NAME#v}" --notes-from-tag

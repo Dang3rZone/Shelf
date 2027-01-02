@@ -24,6 +24,13 @@ Shelf reads ebooks, plays audiobooks, or does both at once with the spoken sente
 - Sound keeps its second. Text keeps how far it is, from 0 to 1, because its pages change with the size of the text.
 - A book is finished on its last page or with less than 10 seconds of sound left, and then starts again when you open it.
 
+## Updates
+- `app/update.js` asks GitHub for the latest release when Shelf opens. The version it has is in `app/assets/version`, which CI writes for a release. Any other build says `dev` and never asks.
+- Without internet, or with no newer release, the shelf says nothing about it.
+- The release is downloaded into `.update` in Shelf's own folder, checked against the checksum GitHub gives, and unpacked there. Only then do its files take the place of the old ones, `eboot.bin` last, and Shelf starts again. If one can't be moved, they all go back. The next start deletes `.update`.
+- A new version that can't start, or a power cut during that last step, needs Shelf copied by hand again.
+- `patches/console-https.patch`: the framework's downloads need more access than an app gets, and curl can't look up names in an app. Sony's own HTTP library, which the framework uses on the PS4, works, and so do the console's certificates. An app isn't allowed to call `lstat` either, so `stat` takes its place.
+
 ## Books
 - `native/book.c` keeps one book open. A page is a picture as big as it is on screen, so text is sharp on a 4K TV too.
 - The page's colours, margins and line height win over the book's own styles. Books get Literata for every font they don't bring.
@@ -86,7 +93,7 @@ The shelf has the start of it: Books and Audiobooks, apart, top right, with L2 a
 | L2, R2 | books or audiobooks on the shelf, change mode |
 | L1, R1 | a screen of books on the shelf, change chapter in Listen (L1 goes to the start of this one first, after 3 seconds), turn the page in Read |
 | D-pad | move over the shelf, skip 30 seconds in Listen, turn the page in Read |
-| Triangle | the chapters in Listen |
+| Triangle | the chapters in Listen, a newer release on the shelf |
 | Options | about Shelf on the shelf, the sleep timer in Listen |
 | Cross | open or play, play from a sentence in Together |
 | Square | the speed in Listen and Together, one or two pages in Read |

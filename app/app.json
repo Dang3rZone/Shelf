@@ -6,5 +6,7 @@
   "resolution": "auto",
   "timeoutSeconds": 0,
   "video": true,
+  "networking": true,
+  "userAgent": "Shelf",
   "resources": ["assets"]
 }

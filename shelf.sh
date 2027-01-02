@@ -66,6 +66,19 @@ case "${1:-}" in
     preview again "shot:again,$sleep,left,wait:2000,shot:places,options,wait:500,shot:about,right,back,confirm,wait:3000,back,l2,wait:300,right*3,confirm,wait:3000,back,r2,wait:300,confirm,wait:3000,right,wait:1000,back,confirm,wait:1000,square,down*4,confirm,wait:7000,back,back" back
     cp "$sandbox/download0/places.json" "$framework/.build/places.json"
     preview cut right,confirm,wait:8000 quit
+    # Updates, from a server of our own. The first release has no program in it, and the next one doesn't match its
+    # checksum. The third gets installed. Then that version starts, and has nothing newer.
+    home=$sandbox/data/homebrew/PPSA99817
+    sed -i 's|https://api.github.com/repos/Dang3rZone/Shelf|http://127.0.0.1:8911|' "$app/update.js"
+    echo 0.2.0 > "$app/assets/version"
+    mkdir -p "$home" && cp -rp "$app/assets" "$home" && cp -p "$app/assets/version" "$home/eboot.bin"
+    python3 test/update.py "$home" &
+    preview broken shot:newer,triangle,wait:500,shot:update,confirm,wait:3000,back,back back
+    preview wrong triangle,wait:500,confirm,wait:3000,back,back back
+    preview update triangle,wait:500,confirm,wait:3000,back,back back
+    cp -p "$home/assets/version" "$app/assets/version"
+    preview updated shot:updated,triangle,wait:500,back back
+    curl -sSf http://127.0.0.1:8911/check
     python3 test/places.py "$framework/.build/places.json" "$sandbox/download0/places.json"
     python3 test/tones.py "$framework"/.build/{test,again}.pcm
     clang -Wall -Wextra -Werror -I "$framework"/.deps/mupdf/include -I "$framework"/.deps/mupdf/source/html test/book.c \

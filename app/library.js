@@ -3,7 +3,7 @@ import {useEffect, useState} from 'react';
 
 const {shelf} = globalThis.__ps5ReactNative;
 
-const DRIVES = ['/data', '/mnt/ext0', '/mnt/ext1', ...Array.from({length: 8}, (_, number) => `/mnt/usb${number}`)];
+export const DRIVES = ['/data', '/mnt/ext0', '/mnt/ext1', ...Array.from({length: 8}, (_, number) => `/mnt/usb${number}`)];
 const LOOK_EVERY = 3000; // milliseconds
 
 const waiting = new Map(); // what to call with the answer to each question
