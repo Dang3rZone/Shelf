@@ -1,5 +1,7 @@
 // Prints a book, with tabs between the columns. Without sound, its text, one line per run of a font: page, font and text.
 // With sound, what shows every half second: audio file, time, sentence, page, where the copper line is and the lit letters.
+// Then a word and numbers for each audio file (its length and where it is), sentence (its audio file and second, and the
+// one heard a hair before it) and page (its first sentence).
 #include "../native/book.c"
 
 enum { WIDTH = 1716, HEIGHT = 960 }; // the app's page on a 1920x1080 screen
@@ -40,10 +42,10 @@ static void print_lit(int page) {
 
 int main(int argc, char **argv) {
   char error[256];
-  int sounds;
+  int sounds, sentences;
   (void)argc;
   const book_look look = {WIDTH, HEIGHT, 52, 1.5, 0, 0xEAE4D9, 0x1F1B17, 0x9A5520};
-  const int pages = book_open(argv[1], argv[2], &look, &sounds, error, sizeof error);
+  const int pages = book_open(argv[1], argv[2], &look, &sounds, &sentences, error, sizeof error);
   if (!pages) return fprintf(stderr, "%s\n", error), 1;
   for (int step = 0; step < sounds * 120; ++step) {
     int sentence, page;
@@ -54,6 +56,19 @@ int main(int argc, char **argv) {
     print_lit(page);
     puts("");
   }
+  for (int sound = 0; sound < sounds; ++sound) {
+    long long start, end;
+    const int stored = book_stored_sound(sound, &start, &end);
+    printf("sound\t%.1f\t%d\t%lld\t%lld\n", book_sound_length(sound), stored, start, end);
+  }
+  for (int sentence = 0; sentence < sentences; ++sentence) {
+    int sound, heard, page;
+    double start;
+    book_clip(sentence, &sound, &start);
+    if (!book_follow(sound, start - 1e-9, &heard, &page, error, sizeof error)) return fprintf(stderr, "%s\n", error), 1;
+    printf("sentence\t%d\t%.1f\t%d\n", sound, start, heard);
+  }
+  for (int page = 0; page < pages && sounds; ++page) printf("page\t%d\n", book_sentence(page));
   for (int page = 0; page < pages && !sounds; ++page) {
     fz_font *font = NULL;
     fz_stext_options options = {0};

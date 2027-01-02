@@ -1,13 +1,17 @@
 // globalThis.__ps5ReactNative.book, installed by patches/book.patch:
 //   open(path, {width, height, em, margin, sans, paper, ink, link})
-//                                  lays out an EPUB and returns {pages, sounds, chapters}, sounds being its audio files
-//                                  and chapters [title, level, page] of each line of its contents
+//                                  lays out an EPUB and returns {pages, sentences, sounds, chapters}, sentences being how
+//                                  many are read aloud, sounds the seconds of each audio file and chapters
+//                                  [title, level, page] of each line of its contents
 //   place(page)                    returns [chapter, word, letters, usual] of a page: its place, which stays right when
 //                                  the book is laid out again, how much text it has and what its neighbours have
 //   find(chapter, word)            returns the page with that place
 //   links(page)                    returns [uri, left, top, width, height] of each part of a page that leads elsewhere
 //   resolve(uri)                   returns the page a link leads to, or -1
-//   sound(number)                  copies an audio file, counted from 0, out of the book and returns its path
+//   sound(number)                  returns what plays an audio file, counted from 0: its place in the book, or the path of
+//                                  a copy when it's compressed
+//   sentence(page)                 returns the first sentence that starts on a page or after it
+//   clip(sentence)                 returns [sound, time], the second of an audio file it starts at
 //   follow(sound, time)            returns [sentence, page] for what the voice says at that second
 //   draw(page, sentence, side)     draws a page, counted from 0, and returns the imageName that shows it, a name of its
 //                                  own for each side, 0 or 1. The sentence is lit up, -1 for none
@@ -27,6 +31,7 @@ extern "C" {
 
 namespace {
 book_look look;
+std::string file; // the open book
 std::vector<std::uint32_t> pictures[2][2]; // for each side, two that take turns, so the one on screen never changes
 
 std::string picture_name(int side, int turn) { return "@book:" + std::to_string(side * 2 + turn); }
@@ -59,14 +64,18 @@ JSValue open_book(JSContext* ctx, JSValueConst, int, JSValueConst* argv) {
   const char* name = JS_ToCString(ctx, argv[0]);
   if (!name) return JS_EXCEPTION;
   char path[PATH_MAX], fonts[PATH_MAX], error[256] = "path is not allowed";
-  int pages = 0, sounds = 0;
+  int pages = 0, sounds = 0, sentences = 0;
   if (host::resolve_path(name, path, sizeof path) && host::resolve_path("/app0/assets", fonts, sizeof fonts))
-    pages = book_open(path, fonts, &look, &sounds, error, sizeof error);
+    pages = book_open(path, fonts, &look, &sounds, &sentences, error, sizeof error);
   JSValue result;
   if (pages) {
+    file = path;
     result = JS_NewObject(ctx);
     JS_SetPropertyStr(ctx, result, "pages", JS_NewInt32(ctx, pages));
-    JS_SetPropertyStr(ctx, result, "sounds", JS_NewInt32(ctx, sounds));
+    JS_SetPropertyStr(ctx, result, "sentences", JS_NewInt32(ctx, sentences));
+    const JSValue lengths = JS_NewArray(ctx);
+    for (int i = 0; i < sounds; ++i) JS_SetPropertyUint32(ctx, lengths, i, JS_NewFloat64(ctx, book_sound_length(i)));
+    JS_SetPropertyStr(ctx, result, "sounds", lengths);
     const JSValue chapters = JS_NewArray(ctx);
     const book_chapter* chapter;
     for (int i = 0, count = book_chapters(&chapter); i < count; ++i, ++chapter)
@@ -114,10 +123,13 @@ JSValue resolve_link(JSContext* ctx, JSValueConst, int, JSValueConst* argv) {
   return page;
 }
 
-JSValue copy_sound(JSContext* ctx, JSValueConst, int, JSValueConst* argv) {
+JSValue find_sound(JSContext* ctx, JSValueConst, int, JSValueConst* argv) {
   static constexpr char NAME[] = "/download0/voice";
   int sound = 0;
+  long long start = 0, end = 0;
   if (JS_ToInt32(ctx, &sound, argv[0])) return JS_EXCEPTION;
+  if (book_stored_sound(sound, &start, &end))
+    return JS_NewString(ctx, ("subfile,,start," + std::to_string(start) + ",end," + std::to_string(end) + ",,:" + file).c_str());
   char path[PATH_MAX], error[256] = "path is not allowed";
   if (!host::resolve_path(NAME, path, sizeof path) || !book_copy_sound(sound, path, error, sizeof error))
     return JS_ThrowPlainError(ctx, "the book's audio: %s", error);
@@ -131,6 +143,20 @@ JSValue follow_voice(JSContext* ctx, JSValueConst, int, JSValueConst* argv) {
   char error[256];
   if (!book_follow(sound, time, &sentence, &page, error, sizeof error)) return JS_ThrowPlainError(ctx, "%s", error);
   return list(ctx, {JS_NewInt32(ctx, sentence), JS_NewInt32(ctx, page)});
+}
+
+JSValue find_sentence(JSContext* ctx, JSValueConst, int, JSValueConst* argv) {
+  int page = 0;
+  if (JS_ToInt32(ctx, &page, argv[0])) return JS_EXCEPTION;
+  return JS_NewInt32(ctx, book_sentence(page));
+}
+
+JSValue find_clip(JSContext* ctx, JSValueConst, int, JSValueConst* argv) {
+  int sentence = 0, sound = 0;
+  double start = 0;
+  if (JS_ToInt32(ctx, &sentence, argv[0])) return JS_EXCEPTION;
+  book_clip(sentence, &sound, &start);
+  return list(ctx, {JS_NewInt32(ctx, sound), JS_NewFloat64(ctx, start)});
 }
 
 JSValue draw_page(JSContext* ctx, JSValueConst, int, JSValueConst* argv) {
@@ -157,7 +183,9 @@ JSValue shelf_book_api(JSContext* ctx) {
   JS_SetPropertyStr(ctx, api, "find", JS_NewCFunction(ctx, find_place, "find", 2));
   JS_SetPropertyStr(ctx, api, "links", JS_NewCFunction(ctx, list_links, "links", 1));
   JS_SetPropertyStr(ctx, api, "resolve", JS_NewCFunction(ctx, resolve_link, "resolve", 1));
-  JS_SetPropertyStr(ctx, api, "sound", JS_NewCFunction(ctx, copy_sound, "sound", 1));
+  JS_SetPropertyStr(ctx, api, "sound", JS_NewCFunction(ctx, find_sound, "sound", 1));
+  JS_SetPropertyStr(ctx, api, "sentence", JS_NewCFunction(ctx, find_sentence, "sentence", 1));
+  JS_SetPropertyStr(ctx, api, "clip", JS_NewCFunction(ctx, find_clip, "clip", 1));
   JS_SetPropertyStr(ctx, api, "follow", JS_NewCFunction(ctx, follow_voice, "follow", 2));
   JS_SetPropertyStr(ctx, api, "draw", JS_NewCFunction(ctx, draw_page, "draw", 3));
   return api;

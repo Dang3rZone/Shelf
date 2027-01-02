@@ -26,8 +26,9 @@ typedef struct {
 } book_link;
 
 // Lays out an EPUB. `fonts` is the folder with Literata and Atkinson Hyperlegible. Returns the number of pages, or 0 with
-// the reason in `error`. `sounds` gets how many audio files read it aloud.
-int book_open(const char *path, const char *fonts, const book_look *look, int *sounds, char *error, int error_size);
+// the reason in `error`. `sounds` gets how many audio files read it aloud, and `sentences` how many sentences they say.
+int book_open(const char *path, const char *fonts, const book_look *look, int *sounds, int *sentences, char *error,
+              int error_size);
 
 // The table of contents, until the book is closed. Returns how many lines it has.
 int book_chapters(const book_chapter **list);
@@ -47,12 +48,24 @@ void book_links(int page, void (*found)(const book_link *link, void *user), void
 // The page a link leads to, or -1.
 int book_resolve(const char *uri);
 
-// Copies an audio file of the book, counted from 0, to `path`. Returns 0 with the reason in `error` if it can't.
+// How long an audio file is, counted from 0: to the end of the last sentence it says.
+double book_sound_length(int sound);
+
+// Finds the bytes of an audio file in the book's own file. Returns 0 if it's compressed in there.
+int book_stored_sound(int sound, long long *start, long long *end);
+
+// Copies an audio file of the book to `path`. Returns 0 with the reason in `error` if it can't.
 int book_copy_sound(int sound, const char *path, char *error, int error_size);
 
 // Finds the sentence heard `time` seconds into an audio file, and the page the voice is on.
 // Returns 0 with the reason in `error` if it can't.
 int book_follow(int sound, double time, int *sentence, int *page, char *error, int error_size);
+
+// The first sentence that starts on a page or after it, or the last one of the book.
+int book_sentence(int page);
+
+// The audio file that says a sentence, and the second it starts at.
+void book_clip(int sentence, int *sound, double *start);
 
 // Draws a page, counted from 0, as width x height ARGB pixels, with a sentence of it lit up, or none if it's -1.
 // Returns 0 with the reason in `error` if it can't.

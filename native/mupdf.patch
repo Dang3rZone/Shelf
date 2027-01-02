@@ -1,3 +1,25 @@
+diff --git a/source/fitz/unzip.c b/source/fitz/unzip.c
+index c92f766..21ed3cb 100644
+--- a/source/fitz/unzip.c
++++ b/source/fitz/unzip.c
+@@ -524,6 +524,17 @@ static fz_stream *open_zip_entry(fz_context *ctx, fz_archive *arch, const char *
+ 	fz_throw(ctx, FZ_ERROR_FORMAT, "unknown zip method: %d", method);
+ }
+ 
++/* Where a file that isn't compressed is in the archive, or 0. */
++int64_t fz_stored_zip_entry(fz_context *ctx, fz_archive *arch, const char *name, int64_t *size)
++{
++	fz_zip_archive *zip = (fz_zip_archive *) arch;
++	zip_entry *ent = lookup_zip_entry(ctx, zip, name);
++	if (!ent || read_zip_entry_header(ctx, zip, ent) != 0)
++		return 0;
++	*size = ent->usize;
++	return fz_tell(ctx, zip->super.file);
++}
++
+ static fz_buffer *read_zip_entry(fz_context *ctx, fz_archive *arch, const char *name)
+ {
+ 	fz_zip_archive *zip = (fz_zip_archive *) arch;
 diff --git a/source/html/css-apply.c b/source/html/css-apply.c
 index cf0cc27..42021e3 100644
 --- a/source/html/css-apply.c

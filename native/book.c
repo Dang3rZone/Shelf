@@ -15,6 +15,9 @@
 // Registered alone, so the linker leaves out every other format.
 extern fz_document_handler epub_document_handler;
 
+// From mupdf.patch.
+int64_t fz_stored_zip_entry(fz_context *ctx, fz_archive *arch, const char *name, int64_t *size);
+
 // The page of DESIGN.md. It's parsed after the book's own styles, so it wins over them.
 static const char STYLE[] =
     "@page{margin:1.5em %gem} body{margin:0;line-height:1.5} *{color:#%06X!important;background-color:transparent!important}"
@@ -158,7 +161,8 @@ static void read_chapters(const fz_outline *from, int level) {
   }
 }
 
-int book_open(const char *path, const char *fonts, const book_look *wanted, int *sounds, char *error, int error_size) {
+int book_open(const char *path, const char *fonts, const book_look *wanted, int *sounds, int *sentences, char *error,
+              int error_size) {
   int pages = 0;
   char style[1024];
   fz_outline *outline = NULL;
@@ -186,6 +190,7 @@ int book_open(const char *path, const char *fonts, const book_look *wanted, int 
     pool = fz_new_pool(ctx);
     read_clips();
     *sounds = clip_count ? clips[clip_count - 1].sound + 1 : 0;
+    *sentences = clip_count;
     outline = fz_load_outline(ctx, book);
     read_chapters(outline, 0);
   }
@@ -207,6 +212,23 @@ static int first_clip(int sound) {
   int first = 0;
   while (clips[first].sound < sound) ++first;
   return first;
+}
+
+double book_sound_length(int sound) {
+  double length = 0;
+  for (int i = first_clip(sound); i < clip_count && clips[i].sound == sound; ++i)
+    length = fz_max(length, clips[i].end < INFINITY ? clips[i].end : clips[i].start);
+  return length;
+}
+
+int book_stored_sound(int sound, long long *start, long long *end) {
+  int64_t place = 0, size = 0;
+  fz_var(place);
+  fz_try(ctx) place = fz_stored_zip_entry(ctx, zip, clips[first_clip(sound)].audio, &size);
+  fz_catch(ctx) fz_ignore_error(ctx);
+  *start = place;
+  *end = place + size;
+  return place > 0;
 }
 
 int book_copy_sound(int sound, const char *path, char *error, int error_size) {
@@ -345,7 +367,8 @@ int book_follow(int sound, double time, int *sentence, int *page, char *error, i
   int found = 1, now = first_clip(sound);
   fz_page *loaded = NULL;
   fz_var(loaded);
-  while (now + 1 < clip_count && clips[now + 1].sound == sound && clips[now + 1].start <= time) ++now;
+  // A little early, since the time a sentence starts at can come back a hair before it.
+  while (now + 1 < clip_count && clips[now + 1].sound == sound && clips[now + 1].start <= time + 0.01) ++now;
   fz_try(ctx) {
     fz_location place = fz_resolve_link_dest(ctx, book, clips[now].text).loc;
     // No timing says when the voice reaches the next page, so take it from how much of the sentence comes before it.
@@ -364,6 +387,31 @@ int book_follow(int sound, double time, int *sentence, int *page, char *error, i
   fz_always(ctx) fz_drop_page(ctx, loaded);
   fz_catch(ctx) found = failed(error, error_size);
   return found;
+}
+
+// The page a sentence starts on.
+static int page_of_sentence(int sentence) {
+  return fz_page_number_from_location(ctx, book, fz_resolve_link_dest(ctx, book, clips[sentence].text).loc);
+}
+
+int book_sentence(int page) {
+  int before = 0, after = clip_count - 1; // it's one of these or between them
+  fz_var(before);
+  fz_var(after);
+  fz_try(ctx) {
+    while (before < after) {
+      const int middle = (before + after) / 2;
+      if (page_of_sentence(middle) < page) before = middle + 1;
+      else after = middle;
+    }
+  }
+  fz_catch(ctx) fz_ignore_error(ctx);
+  return after;
+}
+
+void book_clip(int sentence, int *sound, double *start) {
+  *sound = clips[sentence].sound;
+  *start = clips[sentence].start;
 }
 
 static void fill(fz_device *device, const fz_path *path, const float *colour, float alpha) {

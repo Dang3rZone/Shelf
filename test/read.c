@@ -49,8 +49,8 @@ int main(int argc, char **argv) {
     const book_look wanted = {two ? 846 : 1716, 960, SIZES[way % 4] * (two ? 0.65 : 1), MARGINS[way % 3], sans,
                               dark ? 0x1B1D1F : 0xEAE4D9, dark ? 0xD9D4CA : 0x1F1B17, 0xC8793A};
     char error[256];
-    int sounds, letters, usual;
-    const int pages = book_open(argv[1], argv[2], &wanted, &sounds, error, sizeof error);
+    int sounds, sentences, letters, usual;
+    const int pages = book_open(argv[1], argv[2], &wanted, &sounds, &sentences, error, sizeof error);
     if (!pages) return fprintf(stderr, "%s\n", error), 1;
     printf("W\t%d\t%d\t%.1f\t%d\t%06X\t%06X\t%d\n", wanted.width, wanted.height, wanted.em, sans, wanted.paper, wanted.ink, pages);
     const book_chapter *chapter;

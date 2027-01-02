@@ -1,0 +1,28 @@
+diff --git a/native/shared/video_api.cpp b/native/shared/video_api.cpp
+index 197a48d..eeebb05 100644
+--- a/native/shared/video_api.cpp
++++ b/native/shared/video_api.cpp
+@@ -107,8 +107,8 @@ JSValue open(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+   if (source.empty()) return JS_ThrowTypeError(ctx, "video.open: expected a URL or path");
+   if (!PS5_REACT_NETWORKING && source.find("://") != std::string::npos)
+     return JS_ThrowPlainError(ctx, "video.open %s: streaming needs \"networking\": true in app.json", source.c_str());
+-  // App paths (/app0, /download0, ...) map to real paths as the filesystem does; URLs pass through.
+-  if (source.find("://") == std::string::npos) {
++  // App paths (/app0, /download0, ...) map to real paths as the filesystem does; URLs and parts of a file pass through.
++  if (source.find("://") == std::string::npos && source.rfind("subfile,", 0) != 0) {
+     char path[1024];
+     if (!host::resolve_path(source.c_str(), path, sizeof path))
+       return JS_ThrowPlainError(ctx, "video.open %s: not an app path or URL", source.c_str());
+diff --git a/tools/ffmpeg.py b/tools/ffmpeg.py
+index 162d01a..e3b5675 100644
+--- a/tools/ffmpeg.py
++++ b/tools/ffmpeg.py
+@@ -22,7 +22,7 @@ COMPONENTS = [
+     "--enable-avfilter", "--enable-filter=abuffer,abuffersink,atempo",
+     "--enable-network", "--enable-pthreads", "--enable-version3",
+     "--enable-demuxer=mov,matroska,mpegts,mpegps,hls,avi,flv,flac,mp3,aac,ac3,eac3,dts,truehd,ogg,wav,ivf,webvtt,srt,ass",
+-    "--enable-protocol=file,pipe,http,tcp,crypto,https,tls",
++    "--enable-protocol=file,subfile,pipe,http,tcp,crypto,https,tls",
+     "--enable-decoder=h264,hevc,vp8,vp9,mpeg4,mpeg2video,mpeg1video,msmpeg4v3,vc1,mjpeg",
+     "--enable-decoder=aac,aac_latm,ac3,eac3,mp3,mp2,opus,vorbis,flac,alac,truehd,mlp,dca",
+     "--enable-decoder=pcm_s16le,pcm_s16be,pcm_s24le,pcm_s24be,pcm_s32le,pcm_f32le,pcm_u8,pcm_bluray,pcm_dvd",

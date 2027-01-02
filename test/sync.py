@@ -1,10 +1,10 @@
 """Makes a book to test the highlight with: sync.py <book.epub> <synced.epub>.
 
 The same book with an id for every sentence and a Media Overlay. Its sound lasts 60 seconds and is in it twice, as
-chapter1.mp3 and then chapter2.mp3. They read a sentence every 4 seconds."""
+chapter1.mp3 and then chapter2.mp3, which is compressed. They read a sentence every 4 seconds."""
 import re
 import sys
-from zipfile import ZipFile
+from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
 book = ZipFile(sys.argv[1])
 files = {name: book.read(name) for name in book.namelist()}
@@ -40,4 +40,4 @@ files["content.opf"] = files["content.opf"].replace(
     b"</dc:title>", b', read aloud</dc:title>\n<meta property="media:duration" refines="#overlay1">0:01:00</meta>\n'
                     b'<meta property="media:duration">0:02:00</meta>')
 with ZipFile(sys.argv[2], "w") as synced:
-    for name, data in files.items(): synced.writestr(name, data)
+    for name, data in files.items(): synced.writestr(name, data, ZIP_DEFLATED if name == "chapter2.mp3" else ZIP_STORED)
